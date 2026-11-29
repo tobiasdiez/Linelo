@@ -53,6 +53,7 @@ API routes:
 
 - Every route in `server/api` is a `defineApiHandler` (`server/utils/define-api-handler.ts`): it parses the query or the body, runs a domain function that answers an `Outcome`, and the factory turns that into the status, so Nitro infers each route's response type.
 - Handlers reach the server through `event.context.services` (wired in `server/utils/services.ts`), not through `server/utils` globals, so the specs under `test/unit/server` run them on h3 with fakes.
+- The app calls the API only through one client per area in `app/composables` (`useInboxApi`, `useCalendarApi`, `useMeApi`). A client owns the paths, methods, queries and request bodies (typed from `shared/api`), and answers what Nitro infers for the route: no `$fetch<T>`. The specs' fakes register the client's `paths`.
 - Component-specific types should be colocated in the same file as the component.
 
 <!--VITE PLUS START-->
