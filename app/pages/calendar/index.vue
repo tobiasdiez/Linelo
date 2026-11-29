@@ -9,8 +9,6 @@ useHead({ title: 'Calendar · Linelo' })
 
 // Longer than other toasts: Undo is the only way back from an instant decision
 const UNDO_TOAST_DURATION = 8000
-/** Waits shorter than this show no spinner, so quick answers do not flicker. */
-const PENDING_DELAY_MS = 300
 const errorIcon = 'i-lucide-circle-alert'
 
 const route = useRoute()
@@ -27,8 +25,11 @@ const viewer = shallowRef<{ timeZone: string; today: string; monday: string }>()
 const retrying = ref(false)
 const connecting = ref(false)
 const connectFailed = ref(false)
+/** The decision in flight. */
+const decisionInFlight = ref<DecisionVerb>()
+const showPending = useDelayedPending(() => decisionInFlight.value !== undefined)
 /** The decision in flight, once the wait is noticeable. */
-const pending = ref<DecisionVerb>()
+const pending = computed(() => (showPending.value ? decisionInFlight.value : undefined))
 /** The week a button moved to, said once it is there. */
 const announcement = ref('')
 
@@ -95,15 +96,12 @@ async function runSync(): Promise<void> {
   }
 }
 
-function onPageShow(event: PageTransitionEvent): void {
-  // Back from Microsoft's page restores this one from the browser's cache, still busy
-  if (event.persisted) {
-    connecting.value = false
-  }
-}
+// Back from Microsoft's page restores this one from the browser's cache, still busy
+usePageRestore(() => {
+  connecting.value = false
+})
 
 onMounted(async () => {
-  window.addEventListener('pageshow', onPageShow)
   const timeZone = calendarClock.timeZone()
   const today = week.dateIn(calendarClock.now(), timeZone)
   viewer.value = { timeZone, today, monday: week.mondayOf(today) }
@@ -126,8 +124,6 @@ onMounted(async () => {
     await runSync()
   }
 })
-
-onBeforeUnmount(() => window.removeEventListener('pageshow', onPageShow))
 
 // Back, Forward and the week buttons all go through the URL
 watch(
@@ -178,9 +174,7 @@ async function onUndo(decisionId: string): Promise<void> {
 }
 
 async function onDecide(decision: DecisionVerb): Promise<void> {
-  const timer = setTimeout(() => {
-    pending.value = decision
-  }, PENDING_DELAY_MS)
+  decisionInFlight.value = decision
   try {
     const outcome = await calendar.decide(decision)
     if (!outcome) {
@@ -201,8 +195,7 @@ async function onDecide(decision: DecisionVerb): Promise<void> {
       icon: errorIcon,
     })
   } finally {
-    clearTimeout(timer)
-    pending.value = undefined
+    decisionInFlight.value = undefined
   }
 }
 

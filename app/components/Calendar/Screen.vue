@@ -91,18 +91,16 @@ function move(direction: Move, how: 'button' | 'key'): void {
 }
 
 /**
- * The keys, as the buttons name them in `aria-keyshortcuts`; `shortcut` keeps them inert
- * while the picker or a menu is open, and text fields are ignored anyway.
+ * The keys, as the buttons name them in `aria-keyshortcuts`; `useShortcuts` keeps them
+ * inert while the picker or a menu is open, and text fields are ignored anyway.
  */
-const keys: [string, () => void][] = [
-  ...calendarDecisionActions.map((action): [string, () => void] => [
-    action.key,
-    () => decide(action.verb),
-  ]),
-  ['arrowleft', () => move('previous', 'key')],
-  ['arrowright', () => move('next', 'key')],
-]
-defineShortcuts(Object.fromEntries(keys.map(([key, handler]) => [key, shortcut(handler)])))
+useShortcuts({
+  ...Object.fromEntries(
+    calendarDecisionActions.map(action => [action.key, () => decide(action.verb)]),
+  ),
+  arrowleft: () => move('previous', 'key'),
+  arrowright: () => move('next', 'key'),
+})
 
 /** Focuses the range: after a week change by key, or when the week has no suggestion left. */
 function focusHeading(): void {

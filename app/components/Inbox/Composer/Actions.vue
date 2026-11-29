@@ -65,12 +65,10 @@ onBeforeUnmount(() => {
 })
 
 // Both work while typing, which is where they are needed
-defineShortcuts(
-  computed(() => ({
-    ...(focusInToasts.value ? {} : { escape: { usingInput: true, handler: shortcut(back) } }),
-    meta_enter: { usingInput: true, handler: shortcut(submit) },
-  })),
-)
+useShortcuts(() => ({
+  ...(focusInToasts.value ? {} : { escape: { usingInput: true, handler: back } }),
+  meta_enter: { usingInput: true, handler: submit },
+}))
 </script>
 
 <template>

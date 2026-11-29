@@ -1,10 +1,5 @@
 <script setup lang="ts">
-import type { ComponentPublicInstance } from 'vue'
 import type { Suggestion } from '#shared/api/inbox'
-
-interface Focusable {
-  focus: () => void
-}
 
 const {
   suggestions,
@@ -26,28 +21,10 @@ const emit = defineEmits<{
 }>()
 
 const headingId = useId()
-const cards = new Map<string, Focusable>()
-
-function isFocusable(value: unknown): value is Focusable {
-  return (
-    typeof value === 'object' &&
-    value !== undefined &&
-    value !== null &&
-    'focus' in value &&
-    typeof value.focus === 'function'
-  )
-}
-
-function registerCard(id: string, card: Element | ComponentPublicInstance | null): void {
-  if (isFocusable(card)) {
-    cards.set(id, card)
-  } else {
-    cards.delete(id)
-  }
-}
+const cards = useFocusRegistry<string>()
 
 function focusSuggestion(id: string): void {
-  cards.get(id)?.focus()
+  cards.focus(id)
 }
 
 function choose(suggestion: Suggestion): void {
@@ -57,14 +34,9 @@ function choose(suggestion: Suggestion): void {
 }
 
 // Keys 1 to 3 pick the suggestion at that position; `choose` ignores them while busy
-defineShortcuts(
-  computed(() =>
-    Object.fromEntries(
-      suggestions.map((suggestion, index) => [
-        String(index + 1),
-        shortcut(() => choose(suggestion)),
-      ]),
-    ),
+useShortcuts(() =>
+  Object.fromEntries(
+    suggestions.map((suggestion, index) => [String(index + 1), () => choose(suggestion)]),
   ),
 )
 
@@ -77,7 +49,7 @@ defineExpose({ focusSuggestion })
     <ul class="space-y-2">
       <li v-for="(suggestion, index) in suggestions" :key="suggestion.id">
         <InboxSuggestionCard
-          :ref="card => registerCard(suggestion.id, card)"
+          :ref="card => cards.register(suggestion.id, card)"
           :suggestion="suggestion"
           :position="index + 1"
           :disabled="busy"
