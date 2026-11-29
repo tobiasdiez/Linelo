@@ -1,19 +1,17 @@
 import type { MeResponse } from '#shared/api/me'
-import auth from '../utils/auth'
+import defineApiHandler from '../utils/define-api-handler'
 import inbox from '../mail/inbox'
-import mail from '../utils/mail'
 
 /**
  * The signed-in user and their mail accounts (no mail is fetched), or
  * `user: null` when signed out, like Better Auth's session endpoint.
  */
-export default defineEventHandler(async (event): Promise<MeResponse> => {
-  const session = await auth.api.getSession({ headers: event.headers })
-  if (!session) {
-    // JSON has no `undefined`
-    // eslint-disable-next-line unicorn/no-null
-    return { user: null, accounts: [] }
-  }
-  const { id, name, email } = session.user
-  return { user: { name, email }, accounts: inbox.accountsOf(await mail.mailboxesOf(id)) }
+export default defineApiHandler({
+  // JSON has no `undefined`
+  // eslint-disable-next-line unicorn/no-null
+  signedOut: (): MeResponse => ({ user: null, accounts: [] }),
+  run: async ({ user: { id, name, email }, services }) => ({
+    result: 'ok',
+    body: { user: { name, email }, accounts: inbox.accountsOf(await services.mailboxesOf(id)) },
+  }),
 })

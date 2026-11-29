@@ -5,14 +5,14 @@ const MAX_BODY_BYTES = 2_097_152
 /** Keys JSON may carry that would reach an object's prototype if anything merged the body. */
 const UNSAFE_KEYS: ReadonlySet<string> = new Set(['__proto__', 'constructor', 'prototype'])
 
-/** Why a request to a mail action is refused before it is read. */
+/** Why a request with a body (a mail action, a calendar decision) is refused before it is read. */
 interface Refusal {
   statusCode: number
   statusMessage: string
 }
 
 /**
- * Mail actions only take JSON from Linelo's own pages, of a known, bounded size.
+ * API routes with a body only take JSON from Linelo's own pages, of a known, bounded size.
  * Refused: a request from anywhere but the same origin (browsers say so in
  * `Sec-Fetch-Site`; clients without it are let through), any content type but JSON
  * (a form or plain-text post needs no CORS preflight), a body without a length

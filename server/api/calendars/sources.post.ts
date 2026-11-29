@@ -1,7 +1,9 @@
-import calendarApi from '../../calendar/api'
-import calendarHttp from '../../utils/calendar'
+import defineApiHandler, { described } from '../../utils/define-api-handler'
+import sources from '../../calendar/sources'
 
 /** Makes one of the account's calendars a source of suggestions. */
-export default defineEventHandler(event =>
-  calendarHttp.respond(event, calendarApi.addSource, { withBody: true }),
-)
+export default defineApiHandler({
+  body: body => described('request', sources.parseRequest(body)),
+  run: async ({ user, services }, source) =>
+    sources.add(await services.calendarOf(user.id), user.id, source),
+})

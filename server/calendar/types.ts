@@ -113,9 +113,9 @@ export interface CalendarAccount {
 
 /**
  * What a calendar module answers a route: a result with its body, or a refusal with a
- * sentence saying what was wrong. `server/calendar/api.ts` turns them into HTTP statuses
- * (`ok` 200, `created` 201, `done` 204; `invalid` 400, `not-found` 404, `conflict` 409).
- * Failed provider calls are thrown.
+ * sentence saying what was wrong. `server/utils/define-api-handler.ts` turns them into HTTP
+ * statuses (`ok` 200, `created` 201, `done` 204; `invalid` 400, `not-found` 404, `conflict`
+ * 409). Failed provider calls are thrown.
  */
 export type Outcome<Body = undefined> =
   | { result: 'ok' | 'created' | 'done'; body: Body }

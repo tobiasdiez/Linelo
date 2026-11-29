@@ -41,6 +41,11 @@ Types:
 - A type that belongs to one module, such as a util's state or a guard's result, is exported by that module.
 - `shared` imports nothing from `server` or `app`, and `app` imports nothing from `server`; lint enforces both.
 - Reusable utilities belong in `app/utils` (for frontend) or `shared/utils` (used by both frontend and backend).
+
+API routes:
+
+- Every route in `server/api` is a `defineApiHandler` (`server/utils/define-api-handler.ts`): it parses the query or the body, runs a domain function that answers an `Outcome`, and the factory turns that into the status, so Nitro infers each route's response type.
+- Handlers reach the server through `event.context.services` (wired in `server/utils/services.ts`), not through `server/utils` globals, so the specs under `test/unit/server` run them on h3 with fakes.
 - Component-specific types should be colocated in the same file as the component.
 
 <!--VITE PLUS START-->
