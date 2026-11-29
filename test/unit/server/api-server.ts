@@ -5,10 +5,7 @@ import type { Mailbox } from '#server/mail/types'
 import ProviderError from '#server/accounts/provider-error'
 import type createDatabase from '#server/db/client'
 import isRecord from '#shared/utils/is-record'
-import queue from '#server/ranking/queue'
 import rankingFakes from '../ranking-fakes'
-import resolutions from '#server/ranking/resolutions'
-import sync from '#server/ranking/sync'
 
 /*
  * The API handlers on h3, as Nitro serves them: routes by method and path, and the
@@ -37,29 +34,24 @@ function unused(name: string): () => never {
   }
 }
 
-/** The ranking on this database, as `server/utils/ranking.ts` wires it, with the clock at `now` and no judge. */
-function ranking(
+/**
+ * The mail and ranking contexts as `server/utils` wires them: the user's mailboxes from
+ * `mailboxesOf`, the ranking on this database with the clock at `now` and no judge.
+ */
+function mail(
   db: ReturnType<typeof createDatabase>['db'],
+  mailboxesOf: (userId: string) => Promise<readonly Mailbox[]>,
   now: Date = rankingFakes.now,
-): ApiServices['ranking'] {
-  function clock(): Date {
-    return now
-  }
-  function recording<Request>(
-    run: (mailboxes: readonly Mailbox[], request: Request) => Promise<void>,
-    resolutionOf: Parameters<typeof resolutions.recording<Request>>[2],
-  ) {
-    return resolutions.recording({ db, now: clock }, run, resolutionOf)
-  }
+): Pick<ApiServices, 'mailOf' | 'rankingOf'> {
   return {
-    loadQueue: (mailboxes, request) => queue.load(mailboxes, request, { db, now: clock }),
-    sync: (mailboxes, request) =>
-      sync.stepAll(
-        mailboxes,
-        { db, key: rankingFakes.key, now: clock, judgeFor: () => undefined },
-        request,
-      ),
-    recording,
+    mailOf: async userId => ({ mailboxes: await mailboxesOf(userId) }),
+    rankingOf: async userId => ({
+      db,
+      mailboxes: await mailboxesOf(userId),
+      key: rankingFakes.key,
+      judgeFor: () => undefined,
+      now: () => now,
+    }),
   }
 }
 
@@ -67,13 +59,9 @@ function ranking(
 function services(overrides: Partial<ApiServices> = {}): ApiServices {
   return {
     userOf: async () => MARA,
-    mailboxesOf: async () => [],
+    mailOf: async () => ({ mailboxes: [] }),
     calendarOf: () => Promise.reject(new ProviderError('consent', 'No account has a calendar')),
-    ranking: {
-      loadQueue: unused('the queue'),
-      sync: unused('a sync'),
-      recording: unused('a record'),
-    },
+    rankingOf: unused('the ranking'),
     ...overrides,
   }
 }
@@ -122,6 +110,6 @@ function errorOf({ status, body }: Answer) {
   return { status, statusMessage, ...(data === undefined ? {} : { data }) }
 }
 
-const apiServer = { mara: MARA, services, ranking, serve, errorOf }
+const apiServer = { mara: MARA, services, mail, serve, errorOf }
 
 export default apiServer

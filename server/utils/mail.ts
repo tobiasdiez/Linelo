@@ -1,4 +1,4 @@
-import type { Mailbox } from '../mail/types'
+import type { MailContext } from '../mail/types'
 import auth from './auth'
 import connections from '../accounts/connections'
 import createTokenSource from '../accounts/token-source'
@@ -7,11 +7,15 @@ import mailProviders from '../mail/providers'
 
 const tokens = createTokenSource(auth)
 
-/** The signed-in user's mail accounts, ready to be asked for mail. */
-function mailboxesOf(userId: string): Promise<Mailbox[]> {
-  return connections.loadMailboxes({ db, providers: mailProviders, tokens }, userId)
+/** The mail context of the user's request: their mail accounts, ready to be asked for mail. */
+async function contextOf(userId: string): Promise<MailContext> {
+  const mailboxes = await connections.loadMailboxes(
+    { db, providers: mailProviders, tokens },
+    userId,
+  )
+  return { mailboxes }
 }
 
-const mail = { mailboxesOf }
+const mail = { contextOf }
 
 export default mail

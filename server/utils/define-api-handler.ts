@@ -10,13 +10,13 @@ import {
   sendNoContent,
   setResponseStatus,
 } from 'h3'
-import type { Mailbox } from '../mail/types'
+import type { MailContext } from '../mail/types'
 import ProviderError from '../accounts/provider-error'
+import type { RankingContext } from '../ranking/types'
 import type { Validated } from '#shared/utils/guards'
 import actionRequest from '../mail/action-request'
 import httpErrorOf from '../accounts/http-error'
 import httpStatus from '#shared/utils/http-status'
-import type ranking from './ranking'
 
 /** The signed-in user, as the handlers see them. */
 export interface ApiUser {
@@ -33,12 +33,12 @@ export interface ApiUser {
 export interface ApiServices {
   /** The signed-in user of the request with these headers; `undefined` when signed out. */
   userOf: (headers: Headers) => Promise<ApiUser | undefined>
-  /** The user's mail accounts, ready to be asked for mail. */
-  mailboxesOf: (userId: string) => Promise<Mailbox[]>
+  /** The user's mail context: their mail accounts, ready to be asked for mail. */
+  mailOf: (userId: string) => Promise<MailContext>
   /** The user's calendar context; throws `consent` when no account has a calendar. */
   calendarOf: (userId: string) => Promise<CalendarContext>
-  /** The ranking of the inbox (`server/utils/ranking.ts`). */
-  ranking: typeof ranking
+  /** The user's ranking context: their mailboxes, with the index and the judges (`server/utils/ranking.ts`). */
+  rankingOf: (userId: string) => Promise<RankingContext>
 }
 
 declare module 'h3' {

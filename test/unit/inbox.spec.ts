@@ -10,7 +10,7 @@ describe('the inbox', () => {
   it('lists the mail accounts as the app sees them', () => {
     const personal = mailFakes.mailbox('personal', inboxBuilders.mailboxOwner)
 
-    expect(inbox.accountsOf([personal])).toStrictEqual([
+    expect(inbox.accountsOf({ mailboxes: [personal] })).toStrictEqual([
       { id: 'personal', provider: 'microsoft', address: inboxBuilders.mailboxOwner },
     ])
   })

@@ -171,7 +171,7 @@ async function synced({
   const { db, accountIds } = await rankingDatabase()
   const [accountId = ''] = accountIds
   const mailbox = rankedMailbox(accountId, { unread, sent })
-  await sync.step(mailbox, { db, key, judge, now: () => now }, { start: false })
+  await sync.step({ db, key, judgeFor: () => judge, now: () => now }, mailbox, { start: false })
   return { db, accountId, mailbox }
 }
 

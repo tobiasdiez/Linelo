@@ -12,6 +12,6 @@ export default defineApiHandler({
   signedOut: (): MeResponse => ({ user: null, accounts: [] }),
   run: async ({ user: { id, name, email }, services }) => ({
     result: 'ok',
-    body: { user: { name, email }, accounts: inbox.accountsOf(await services.mailboxesOf(id)) },
+    body: { user: { name, email }, accounts: inbox.accountsOf(await services.mailOf(id)) },
   }),
 })

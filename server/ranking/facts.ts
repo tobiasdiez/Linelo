@@ -1,14 +1,8 @@
-import type { AddressKey, Facts } from './types'
+import type { AddressKey, Facts, RankingContext } from './types'
 import type { Envelope } from '../mail/types'
 import type { Participant } from '#shared/api/inbox'
 import participants from '#shared/utils/participants'
 import timeWordsIn from './time-words'
-
-/** What facts are taken relative to: whose mailbox it is, and the key for addresses. */
-interface Context {
-  owner: Participant
-  key: AddressKey
-}
 
 /**
  * Changes whenever facts gain or change a signal: rows with facts of another version (or of
@@ -74,8 +68,12 @@ function sameOrganisation(from: Participant, owner: Participant): boolean {
   return domain.length > 0 && domain === domainOf(owner.email) && !PUBLIC_DOMAINS.has(domain)
 }
 
-/** What the rules know about the message: no text, no address. */
-function factsOf(envelope: Envelope, { owner, key }: Context): Facts {
+/** What the rules know about the message in the mailbox of `owner`: no text, no address. */
+function factsOf(
+  { key }: Pick<RankingContext, 'key'>,
+  envelope: Envelope,
+  owner: Participant,
+): Facts {
   const { from, marks } = envelope
   // The text where there is one; the preview otherwise
   const text = envelope.text || envelope.preview

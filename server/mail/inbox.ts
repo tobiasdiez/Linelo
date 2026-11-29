@@ -1,6 +1,6 @@
 import type { InboxSyncRequest } from '#shared/api/inbox'
 import type { MailAccount } from '#shared/api/me'
-import type { Mailbox } from './types'
+import type { MailContext } from './types'
 import type { Validated } from '#shared/utils/guards'
 import guards from '#shared/utils/guards'
 
@@ -24,7 +24,7 @@ function validateSync(body: unknown): Validated<InboxSyncRequest> {
 }
 
 /** The user's mail accounts as the app sees them. */
-function accountsOf(mailboxes: readonly Mailbox[]): MailAccount[] {
+function accountsOf({ mailboxes }: MailContext): MailAccount[] {
   return mailboxes.map(({ providerId, connection }) => ({
     id: connection.account.id,
     provider: providerId,

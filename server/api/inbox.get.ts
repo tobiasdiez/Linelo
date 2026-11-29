@@ -1,5 +1,6 @@
 import defineApiHandler from '../utils/define-api-handler'
 import inbox from '../mail/inbox'
+import queue from '../ranking/queue'
 
 /** The signed-in user's queue, from the index of unread mail; `start` on the first request of a session. */
 export default defineApiHandler({
@@ -8,6 +9,6 @@ export default defineApiHandler({
   }),
   run: async ({ user, services }, request) => ({
     result: 'ok',
-    body: await services.ranking.loadQueue(await services.mailboxesOf(user.id), request),
+    body: await queue.load(await services.rankingOf(user.id), request),
   }),
 })

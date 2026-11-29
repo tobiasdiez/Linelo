@@ -1,10 +1,9 @@
-import type { AddressKey, Correspondents, Judge } from './types'
+import type { Correspondents, Judge, RankingContext } from './types'
 import type { Envelope, Mailbox } from '../mail/types'
 import type { InboxSyncResponse, StepResult } from '#shared/api/inbox'
 import type { mailboxProfiles, unreadMessages } from '../db/schema'
 import accountLookup from '../accounts/account-lookup'
 import calendarTime from '#shared/utils/calendar-time'
-import type createDatabase from '../db/client'
 import facts from './facts'
 import indexStore from './index-store'
 import judgeInput from './judges/input'
@@ -65,23 +64,20 @@ const DEFAULT_LIMITS: Limits = {
   reopenAfterMs: 120_000,
 }
 
-interface Dependencies {
-  db: ReturnType<typeof createDatabase>['db']
-  key: AddressKey
-  /** The judge for this mailbox; `undefined` ranks by the rules alone. */
-  judge: Judge | undefined
-  now: () => Date
+/** How one step runs: the starting batch or not, other limits, and a signal that ends it early. */
+interface StepOptions {
+  start: boolean
   limits?: Partial<Limits>
   /** Ends the step early, as its budget does. */
   signal?: AbortSignal
-  /** One line per step that asked the judge: how many messages it answered for, and the tokens it read. */
-  log?: (message: string, details: unknown) => void
 }
 
 /** One step: what it works with, and when it has to stop. */
-interface Run extends Dependencies {
+interface Run extends Pick<RankingContext, 'db' | 'key' | 'now' | 'log'> {
   mailbox: Mailbox
   accountId: string
+  /** The judge for this mailbox; `undefined` ranks by the rules alone. */
+  judge: Judge | undefined
   limits: Limits
   startedAt: number
   /** Aborted when the budget ran out. */
@@ -156,7 +152,7 @@ async function updateStanding(run: Run, profile: Profile, start: boolean): Promi
   if (!rescan && !reweigh) {
     return profile.correspondents
   }
-  const correspondents = rescan ? await standing.scan(run.mailbox, run.key) : profile.correspondents
+  const correspondents = rescan ? await standing.scan(run, run.mailbox) : profile.correspondents
   await (factsChanged
     ? indexStore.forgetFacts(run.db, run.accountId)
     : recompute(run, correspondents))
@@ -248,7 +244,7 @@ async function judgeOne(
   { envelope, row, work }: { envelope: Envelope; row: Row | undefined; work: Work },
 ): Promise<JudgedRow> {
   const owner = run.mailbox.connection.account.address
-  const messageFacts = facts.of(envelope, { owner, key: run.key })
+  const messageFacts = facts.of(run, envelope, owner)
   const answered = work === 'judge' ? await answersFor(run, envelope, row) : keptAnswers(row)
   const receivedAt = new Date(envelope.receivedAt)
   const { score } = scoring.evaluate({
@@ -367,12 +363,13 @@ function logJudged(run: Run): void {
  * page of the newest 50 unread messages, then the step ends, so the page can show a message.
  */
 async function step(
+  context: Pick<RankingContext, 'db' | 'key' | 'judgeFor' | 'now' | 'log'>,
   mailbox: Mailbox,
-  dependencies: Dependencies,
-  { start }: { start: boolean },
+  { start, limits: overrides, signal }: StepOptions,
 ): Promise<StepResult> {
-  const limits = { ...DEFAULT_LIMITS, ...dependencies.limits }
-  const { db, key, now } = dependencies
+  const judge = context.judgeFor(mailbox)
+  const limits = { ...DEFAULT_LIMITS, ...overrides }
+  const { db, key, now, log } = context
   const accountId = mailbox.connection.account.id
   const startedAt = now()
   const until = new Date(startedAt.getTime() + limits.leaseMs)
@@ -382,12 +379,16 @@ async function step(
   }
   const budget = AbortSignal.timeout(limits.budgetMs)
   const run: Run = {
-    ...dependencies,
+    db,
+    key,
+    now,
+    log,
     mailbox,
     accountId,
+    judge,
     limits,
     startedAt: startedAt.getTime(),
-    signal: dependencies.signal ? AbortSignal.any([budget, dependencies.signal]) : budget,
+    signal: signal ? AbortSignal.any([budget, signal]) : budget,
     correspondents: {},
     judged: { messages: 0, inputTokens: 0 },
   }
@@ -405,19 +406,13 @@ async function step(
  * steps settle before a failure is passed on, so none is left running.
  */
 async function stepAll(
-  mailboxes: readonly Mailbox[],
-  {
-    judgeFor,
-    ...dependencies
-  }: Omit<Dependencies, 'judge'> & {
-    judgeFor: (mailbox: Mailbox) => Judge | undefined
-  },
+  context: Pick<RankingContext, 'db' | 'mailboxes' | 'key' | 'judgeFor' | 'now' | 'log'>,
   { start }: { start: boolean },
 ): Promise<InboxSyncResponse> {
   const settled = await Promise.allSettled(
     accountLookup
-      .requireAccounts(mailboxes)
-      .map(mailbox => step(mailbox, { ...dependencies, judge: judgeFor(mailbox) }, { start })),
+      .requireAccounts(context.mailboxes)
+      .map(mailbox => step(context, mailbox, { start })),
   )
   const results = settled.map(result => {
     if (result.status === 'rejected') {
