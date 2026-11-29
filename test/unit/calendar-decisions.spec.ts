@@ -1,7 +1,7 @@
 import * as schema from '#server/db/schema'
 import { describe, expect, it } from 'vite-plus/test'
 import type { DecisionVerb } from '#shared/api/calendar'
-import MailError from '#server/mail/mail-error'
+import ProviderError from '#server/accounts/provider-error'
 import calendarFakes from './calendar-fakes'
 import decisions from '#server/calendar/decisions'
 import { eq } from 'drizzle-orm'
@@ -144,7 +144,7 @@ describe('calendar decisions: accept', () => {
     // Graph made the copy, but the answer did not come back in time
     setup.fake.provider.createEvent.mockImplementationOnce(async (...args) => {
       await create?.(...args)
-      throw new MailError('unavailable', 'Microsoft Graph did not answer')
+      throw new ProviderError('unavailable', 'Microsoft Graph did not answer')
     })
 
     await expect(setup.decide('build-night')).rejects.toMatchObject({ kind: 'unavailable' })
@@ -173,7 +173,7 @@ describe('calendar decisions: accept', () => {
     const setup = await setupWithSource()
     setup.robotics.events.push(event({ id: 'build-night' }))
     setup.fake.provider.createEvent.mockRejectedValueOnce(
-      new MailError('consent', 'No calendar access'),
+      new ProviderError('consent', 'No calendar access'),
     )
 
     await expect(setup.decide('build-night')).rejects.toMatchObject({ kind: 'consent' })
@@ -336,7 +336,7 @@ describe('calendar decisions: dismiss and undo', () => {
     // Graph made the copy, but the answer was lost
     setup.fake.provider.createEvent.mockImplementationOnce(async (...args) => {
       await create?.(...args)
-      throw new MailError('unavailable', 'Microsoft Graph did not answer')
+      throw new ProviderError('unavailable', 'Microsoft Graph did not answer')
     })
     await expect(setup.decide('build-night')).rejects.toMatchObject({ kind: 'unavailable' })
     const [accepted] = await rows(setup)
@@ -358,9 +358,9 @@ describe('calendar decisions: dismiss and undo', () => {
     expect.hasAssertions()
     const setup = await setupWithSource()
     setup.robotics.events.push(event({ id: 'build-night' }))
-    setup.fake.provider.createEvent.mockRejectedValueOnce(new MailError('unavailable', 'Down'))
+    setup.fake.provider.createEvent.mockRejectedValueOnce(new ProviderError('unavailable', 'Down'))
     await expect(setup.decide('build-night')).rejects.toMatchObject({ kind: 'unavailable' })
-    setup.fake.provider.createEvent.mockRejectedValueOnce(new MailError('unavailable', 'Down'))
+    setup.fake.provider.createEvent.mockRejectedValueOnce(new ProviderError('unavailable', 'Down'))
 
     await expect(setup.decide('build-night', 'dismiss')).rejects.toMatchObject({
       kind: 'unavailable',

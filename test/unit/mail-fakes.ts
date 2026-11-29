@@ -1,10 +1,5 @@
-import type {
-  ListedMessage,
-  Connection as MailConnection,
-  MailProvider,
-  Mailbox,
-  ProviderThread,
-} from '#server/mail/types'
+import type { ListedMessage, MailProvider, Mailbox, ProviderThread } from '#server/mail/types'
+import type { Connection as MailConnection } from '#server/accounts/types'
 import type { Participant } from '#shared/api/inbox'
 import { vi } from 'vite-plus/test'
 

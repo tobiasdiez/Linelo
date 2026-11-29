@@ -1,8 +1,8 @@
 import type { ApiServices, ApiUser } from '#server/utils/define-api-handler'
 import { createApp, createRouter, eventHandler, toWebHandler } from 'h3'
 import type { EventHandler } from 'h3'
-import MailError from '#server/mail/mail-error'
 import type { Mailbox } from '#server/mail/types'
+import ProviderError from '#server/accounts/provider-error'
 import type createDatabase from '#server/db/client'
 import isRecord from '#shared/utils/is-record'
 import queue from '#server/ranking/queue'
@@ -68,7 +68,7 @@ function services(overrides: Partial<ApiServices> = {}): ApiServices {
   return {
     userOf: async () => MARA,
     mailboxesOf: async () => [],
-    calendarOf: () => Promise.reject(new MailError('consent', 'No account has a calendar')),
+    calendarOf: () => Promise.reject(new ProviderError('consent', 'No account has a calendar')),
     ranking: {
       loadQueue: unused('the queue'),
       sync: unused('a sync'),

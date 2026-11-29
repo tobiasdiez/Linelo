@@ -1,8 +1,8 @@
-import type { CalendarAccount, CalendarProvider } from '../calendar/types'
-import type { Connection, MailProvider, Mailbox, TokenSource } from './types'
+import type { ConnectedAccount, Connection, TokenSource } from './types'
 import { accounts, users } from '../db/schema'
 import { asc, eq } from 'drizzle-orm'
 import type createDatabase from '../db/client'
+import scopes from './scopes'
 
 interface Dependencies<Provider> {
   db: ReturnType<typeof createDatabase>['db']
@@ -19,20 +19,6 @@ interface AccountRow {
   mailboxName: string | null
   userEmail: string
   userName: string
-}
-
-/** Granted scopes as Better Auth stores them: comma separated (spaces tolerated). */
-function grantedScopes(scope: string | null): string[] {
-  return scope ? scope.split(/[\s,]+/).filter(entry => entry.length > 0) : []
-}
-
-/** Whether every required scope was granted, ignoring case and a resource prefix such as `https://graph.microsoft.com/`. */
-function hasScopes(granted: readonly string[], required: readonly string[]): boolean {
-  const normalized = granted.map(scope => scope.toLowerCase())
-  return required.every(scope => {
-    const wanted = scope.toLowerCase()
-    return normalized.some(entry => entry === wanted || entry.endsWith(`/${wanted}`))
-  })
 }
 
 /** The user's provider accounts, oldest first. */
@@ -73,14 +59,14 @@ function connectionOf(row: AccountRow, userId: string, tokens: TokenSource): Con
  * The user's mail accounts: accounts whose provider has a mail adapter and whose
  * granted scopes include mail access (an account used only to sign in is not a mailbox).
  */
-async function loadMailboxes(
-  { db, providers, tokens }: Dependencies<MailProvider>,
+async function loadMailboxes<Provider extends { mailScopes: readonly string[] }>(
+  { db, providers, tokens }: Dependencies<Provider>,
   userId: string,
-): Promise<Mailbox[]> {
+): Promise<ConnectedAccount<Provider>[]> {
   const rows = await accountRows(db, userId)
   return rows.flatMap(row => {
     const provider = providers[row.providerId]
-    if (!provider || !hasScopes(grantedScopes(row.scope), provider.mailScopes)) {
+    if (!provider || !scopes.includes(scopes.granted(row.scope), provider.mailScopes)) {
       return []
     }
     return [{ providerId: row.providerId, provider, connection: connectionOf(row, userId, tokens) }]
@@ -92,10 +78,10 @@ async function loadMailboxes(
  * scopes are not checked: they go stale when an existing account consents to calendar
  * access later (Better Auth only rewrites them when linking), so Graph decides, with a 403.
  */
-async function loadCalendarAccounts(
-  { db, providers, tokens }: Dependencies<CalendarProvider>,
+async function loadCalendarAccounts<Provider>(
+  { db, providers, tokens }: Dependencies<Provider>,
   userId: string,
-): Promise<CalendarAccount[]> {
+): Promise<ConnectedAccount<Provider>[]> {
   const rows = await accountRows(db, userId)
   return rows.flatMap(row => {
     const provider = providers[row.providerId]

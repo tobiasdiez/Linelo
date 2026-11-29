@@ -10,11 +10,11 @@ import {
   sendNoContent,
   setResponseStatus,
 } from 'h3'
-import MailError from '../mail/mail-error'
 import type { Mailbox } from '../mail/types'
+import ProviderError from '../accounts/provider-error'
 import type { Validated } from '#shared/utils/guards'
 import actionRequest from '../mail/action-request'
-import httpErrorOf from '../mail/http-error'
+import httpErrorOf from '../accounts/http-error'
 import httpStatus from '#shared/utils/http-status'
 import type ranking from './ranking'
 
@@ -57,7 +57,7 @@ export interface ApiRequest {
 /** What a parser makes of the query or the body: the request, or the field that does not fit and, maybe, why. */
 export type Parsed<Value> = Validated<Value> | { value?: undefined; field: string; message: string }
 
-/** Answers a route; a failed provider call (`MailError`) is thrown. */
+/** Answers a route; a failed provider call (`ProviderError`) is thrown. */
 type Run<Body, Value> = (request: ApiRequest, value: Value) => Promise<Outcome<Body>>
 
 interface SignedOutAnswer<Body> {
@@ -156,7 +156,7 @@ async function outcomeOf<Value, Body>(
   try {
     return await answer(event, handler, request)
   } catch (error) {
-    if (!(error instanceof MailError)) {
+    if (!(error instanceof ProviderError)) {
       throw error
     }
     console.error('A provider call failed', error)

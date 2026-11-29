@@ -1,6 +1,6 @@
 import * as schema from '#server/db/schema'
 import { describe, expect, it, vi } from 'vite-plus/test'
-import MailError from '#server/mail/mail-error'
+import ProviderError from '#server/accounts/provider-error'
 import calendarFakes from './calendar-fakes'
 import week from '#server/calendar/week'
 
@@ -110,7 +110,7 @@ describe('calendar week', () => {
   it('names a source that did not answer, and still answers the week', async () => {
     expect.hasAssertions()
     const setup = await setupWeek()
-    setup.fake.calendar('calendar-choir').failure = new MailError('consent', 'Sharing stopped')
+    setup.fake.calendar('calendar-choir').failure = new ProviderError('consent', 'Sharing stopped')
     setup.fake.calendar('calendar-robotics').events.push(event({ id: 'build-night' }))
 
     const answer = bodyOf(await week.load(setup.dependencies(NOW), setup.userId, WEEK))
@@ -123,7 +123,7 @@ describe('calendar week', () => {
     expect.hasAssertions()
     const setup = await setupWeek()
     setup.fake.provider.listMainEvents.mockRejectedValueOnce(
-      new MailError('consent', 'No calendar access'),
+      new ProviderError('consent', 'No calendar access'),
     )
 
     await expect(week.load(setup.dependencies(NOW), setup.userId, WEEK)).rejects.toMatchObject({

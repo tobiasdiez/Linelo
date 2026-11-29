@@ -2,7 +2,7 @@ import type { CalendarContext, CopyTarget, Outcome, SourceReader } from './types
 import type { DecisionRequest, DecisionResponse } from '#shared/api/calendar'
 import { and, eq, isNull } from 'drizzle-orm'
 import { calendarDecisions, calendarSources } from '../db/schema'
-import MailError from '../mail/mail-error'
+import ProviderError from '../accounts/provider-error'
 import copies from './copies'
 import isRecord from '#shared/utils/is-record'
 import isUuid from '#shared/utils/is-uuid'
@@ -115,7 +115,7 @@ async function existingRow(
 
 /** Whether a failed copy certainly reached nothing: Graph refused before creating anything. */
 function refusedBeforeCreating(error: unknown): boolean {
-  return error instanceof MailError && (error.kind === 'consent' || error.kind === 'reconnect')
+  return error instanceof ProviderError && (error.kind === 'consent' || error.kind === 'reconnect')
 }
 
 /**

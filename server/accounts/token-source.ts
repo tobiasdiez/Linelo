@@ -1,6 +1,6 @@
-import MailError from '../mail/mail-error'
-import type { TokenSource } from '../mail/types'
-import type createAuth from './create-auth'
+import ProviderError from './provider-error'
+import type { TokenSource } from './types'
+import type createAuth from '../auth/create-auth'
 
 /**
  * Access tokens through Better Auth, which refreshes expired ones and stores
@@ -23,10 +23,10 @@ function createTokenSource(auth: ReturnType<typeof createAuth>): TokenSource {
   return {
     accessToken: async (account, options) => {
       const token = await fetchToken(account, options).catch((error: unknown) => {
-        throw new MailError('reconnect', 'Getting an access token failed', { cause: error })
+        throw new ProviderError('reconnect', 'Getting an access token failed', { cause: error })
       })
       if (!token) {
-        throw new MailError('reconnect', 'The account has no access token')
+        throw new ProviderError('reconnect', 'The account has no access token')
       }
       return token
     },

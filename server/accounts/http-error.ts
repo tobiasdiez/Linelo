@@ -1,8 +1,8 @@
 import type { ApiErrorReason } from '#shared/api/error'
-import type MailError from './mail-error'
+import type ProviderError from './provider-error'
 import httpStatus from '#shared/utils/http-status'
 
-/** What `createError` gets for a failed mail call. */
+/** What `createError` gets for a failed provider call. */
 interface HttpErrorInput {
   statusCode: number
   statusMessage: string
@@ -22,7 +22,7 @@ interface HttpErrorInput {
  * mail may be out), 404 for an account that is not one of the user's mailboxes, or
  * 503 (nothing happened, try again).
  */
-function httpErrorOf(error: MailError): HttpErrorInput {
+function httpErrorOf(error: ProviderError): HttpErrorInput {
   switch (error.kind) {
     case 'reconnect': {
       return {
@@ -53,7 +53,9 @@ function httpErrorOf(error: MailError): HttpErrorInput {
     }
     default: {
       // Every kind has its answer above; a new one fails to compile here
-      throw new Error(`No HTTP answer for mail error kind ${String(error.kind satisfies never)}`)
+      throw new Error(
+        `No HTTP answer for provider error kind ${String(error.kind satisfies never)}`,
+      )
     }
   }
 }

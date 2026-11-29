@@ -5,7 +5,7 @@ import type {
   GraphClient,
   GraphCollection,
 } from '../../microsoft/types'
-import MailError from '../mail-error'
+import ProviderError from '../../accounts/provider-error'
 import graphClient from '../../microsoft/graph-client'
 import httpStatus from '#shared/utils/http-status'
 import isRecord from '#shared/utils/is-record'
@@ -143,7 +143,7 @@ function createFolderFinder(graph: Pick<GraphClient, 'batch' | 'collectFrom'>) {
       const what = `find the ${name} folder`
       const { body } = graphClient.assertSucceeded(response, what)
       if (!isRecord(body) || typeof body.id !== 'string') {
-        throw new MailError('unavailable', `Microsoft Graph could not ${what} (no id)`)
+        throw new ProviderError('unavailable', `Microsoft Graph could not ${what} (no id)`)
       }
       known.set(name, body.id)
     }

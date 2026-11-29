@@ -2,11 +2,11 @@ import type { Evaluation, Facts } from './types'
 import type { InboxResponse, QueueItem, Thread } from '#shared/api/inbox'
 import type { Mailbox, ProviderThread } from '../mail/types'
 import type { mailboxProfiles, unreadMessages } from '../db/schema'
+import accountLookup from '../accounts/account-lookup'
 import calendarTime from '#shared/utils/calendar-time'
 import type createDatabase from '../db/client'
 import explain from './explain'
 import indexStore from './index-store'
-import mailboxLookup from '../mail/mailbox-lookup'
 import order from './order'
 import queueItemKey from '#shared/utils/queue-item-key'
 import scoring from './score'
@@ -175,8 +175,8 @@ async function load(
   dependencies: Dependencies,
 ): Promise<InboxResponse> {
   const { db } = dependencies
-  const accountIds = mailboxLookup
-    .requireMailboxes(mailboxes)
+  const accountIds = accountLookup
+    .requireAccounts(mailboxes)
     .map(({ connection }) => connection.account.id)
   const profiles = await indexStore.profiles(db, accountIds)
   const fresh = freshlySynced(accountIds, profiles, dependencies.now())

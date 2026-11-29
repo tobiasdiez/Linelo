@@ -1,6 +1,6 @@
 import * as schema from '#server/db/schema'
 import { describe, expect, it, vi } from 'vite-plus/test'
-import type { TokenSource } from '#server/mail/types'
+import type { TokenSource } from '#server/accounts/types'
 import calendarFakes from './calendar-fakes'
 import loadContext from '#server/calendar/context'
 import testDatabase from './test-database'

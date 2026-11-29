@@ -1,5 +1,4 @@
 import type {
-  Connection,
   Envelope,
   Listing,
   LoadedThreads,
@@ -8,8 +7,9 @@ import type {
   OutgoingReply,
   ProviderThread,
 } from '../types'
-import MailError from '../mail-error'
+import type { Connection } from '../../accounts/types'
 import type { Message } from '#shared/api/inbox'
+import ProviderError from '../../accounts/provider-error'
 import createInboxFixtures from '#shared/data/inbox-fixtures'
 import participants from '#shared/utils/participants'
 
@@ -155,7 +155,9 @@ function createDemoProvider({ now = () => new Date() }: Dependencies = {}): Mail
     )
     const thread = demo.threads[index]
     if (!thread) {
-      return Promise.reject(new MailError('unavailable', 'The demo mailbox has no such message'))
+      return Promise.reject(
+        new ProviderError('unavailable', 'The demo mailbox has no such message'),
+      )
     }
     sentCount += 1
     const message: Message = {
