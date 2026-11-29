@@ -3,12 +3,14 @@ import type {
   Event as GraphEvent,
   NullableOption,
 } from '@microsoft/microsoft-graph-types'
+import type { DetailedEvent, EventContent, Series } from '../types'
+import type { CalendarEvent } from '#shared/api/calendar'
 import calendarTime from '#shared/utils/calendar-time'
 import isRecord from '#shared/utils/is-record'
 import recurrenceSummary from '../recurrence-summary'
 
 /*
- * Parses Graph's events into `Calendar.*`. Listings are asked for in UTC (no time zone
+ * Parses Graph's events into the calendar types. Listings are asked for in UTC (no time zone
  * preference), so every `dateTime` is a UTC wall time without an offset.
  */
 
@@ -57,7 +59,7 @@ function plainZone(zone: NullableOption<string> | undefined): string | undefined
 }
 
 /** Parses one event of a listing, or `undefined` when it lacks what the calendar needs. */
-function parseEvent(value: unknown): Calendar.Event | undefined {
+function parseEvent(value: unknown): CalendarEvent | undefined {
   if (!isGraphEvent(value) || !value.id) {
     return undefined
   }
@@ -91,7 +93,7 @@ function parseEvent(value: unknown): Calendar.Event | undefined {
 }
 
 /** The events of a collection response (`{ value: [...] }`) or of a list of entries. */
-function parseEvents(entries: readonly unknown[]): Calendar.Event[] {
+function parseEvents(entries: readonly unknown[]): CalendarEvent[] {
   return entries.map(entry => parseEvent(entry)).filter(entry => entry !== undefined)
 }
 
@@ -103,7 +105,7 @@ function allDayTime(
   return { dateTime: `${date}T00:00:00`, timeZone: plainZone(zone) ?? 'UTC' }
 }
 
-function body(value: GraphEvent): Calendar.EventContent['body'] {
+function body(value: GraphEvent): EventContent['body'] {
   return {
     contentType: value.body?.contentType === 'text' ? 'text' : 'html',
     content: value.body?.content ?? '',
@@ -111,12 +113,12 @@ function body(value: GraphEvent): Calendar.EventContent['body'] {
 }
 
 /** A single event with the content of its copy: single events are copied from their UTC instants. */
-function parseDetailed(value: unknown): Calendar.DetailedEvent | undefined {
+function parseDetailed(value: unknown): DetailedEvent | undefined {
   const event = parseEvent(value)
   if (!event || !isGraphEvent(value)) {
     return undefined
   }
-  const content: Calendar.EventContent = {
+  const content: EventContent = {
     subject: event.title,
     body: body(value),
     start: event.allDay ? allDayTime(event.start, event.originalTimeZone) : utcTime(event.start),
@@ -144,7 +146,7 @@ function recurrenceZone(value: GraphEvent): string | undefined {
 }
 
 /** A series master, read in UTC. */
-function parseSeries(value: unknown): Calendar.Series | undefined {
+function parseSeries(value: unknown): Series | undefined {
   if (!isGraphEvent(value) || !value.id || !value.recurrence) {
     return undefined
   }
@@ -191,7 +193,7 @@ function seriesContent(
   master: unknown,
   zonedMaster: unknown,
   next: GraphEvent | undefined,
-): Calendar.EventContent | undefined {
+): EventContent | undefined {
   if (!isGraphEvent(master) || !master.recurrence || !isGraphEvent(zonedMaster)) {
     return undefined
   }

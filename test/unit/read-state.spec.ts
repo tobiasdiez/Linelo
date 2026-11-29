@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vite-plus/test'
+import type { ReadStateRequest } from '#shared/api/inbox'
 import mailFakes from './mail-fakes'
 import readState from '#server/mail/read-state'
 
-const valid: Inbox.ReadStateRequest = { accountId: 'a', messageIds: ['m1', 'm2'], read: true }
+const valid: ReadStateRequest = { accountId: 'a', messageIds: ['m1', 'm2'], read: true }
 
 describe('read state', () => {
   it('accepts a well-formed request', () => {

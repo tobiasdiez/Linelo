@@ -1,10 +1,12 @@
+import type { QueueItem } from '#shared/api/inbox'
+import type { TerminalAction } from '#shared/utils/decision-queue'
 import formatRecipients from '~/utils/format-recipients'
 import isUncertain from '~/utils/is-uncertain'
 import keepOnOutsideEscape from '~/utils/keep-on-outside-escape'
 
 type ToastOptions = Parameters<ReturnType<typeof useToast>['add']>[0]
 type ToastAction = NonNullable<ToastOptions['actions']>[number]
-type SendAction = Extract<Inbox.TerminalAction, { kind: 'reply' | 'delegate' }>
+type SendAction = Extract<TerminalAction, { kind: 'reply' | 'delegate' }>
 
 /** Longer than other toasts: Undo is the only way back from an instant action. */
 const UNDO_DURATION = 8000
@@ -34,11 +36,7 @@ function withUndo(undo: ToastAction, options: ToastOptions): ToastOptions {
 }
 
 /** The confirmation of a resolved item, with `undo` on the actions that can be undone. */
-function confirmation(
-  item: Inbox.QueueItem,
-  action: Inbox.TerminalAction,
-  undo: ToastAction,
-): ToastOptions {
+function confirmation(item: QueueItem, action: TerminalAction, undo: ToastAction): ToastOptions {
   const { subject } = item.thread
   switch (action.kind) {
     case 'reply': {
@@ -70,7 +68,7 @@ function confirmation(
  * again replaces it and a send of the same item that went through takes it away,
  * while a warning about another thread stays. `undefined` for other actions.
  */
-function failureId(item: Inbox.QueueItem, kind: Inbox.TerminalAction['kind']): string | undefined {
+function failureId(item: QueueItem, kind: TerminalAction['kind']): string | undefined {
   return kind === 'reply' || kind === 'delegate' ? `${kind}-failed-${item.key}` : undefined
 }
 
@@ -112,11 +110,7 @@ function sendFailureTitle(action: SendAction, uncertain: boolean): string {
 }
 
 /** An action that failed; the item stays. One toast per item and send action. */
-function failure(
-  item: Inbox.QueueItem,
-  action: Inbox.TerminalAction,
-  error: unknown,
-): ToastOptions {
+function failure(item: QueueItem, action: TerminalAction, error: unknown): ToastOptions {
   switch (action.kind) {
     case 'reply':
     case 'delegate': {

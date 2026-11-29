@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import type { ButtonProps } from '@nuxt/ui'
+import type { ConnectNotice } from '~/types/session'
 import FocusableTitle from '~/utils/focusable-title'
 
 const { notice = undefined, busy = false } = defineProps<{
   /** What happened on Microsoft's page, when the user came back from it. */
-  notice?: Session.ConnectNotice
+  notice?: ConnectNotice
   /** True while handing over to Microsoft. */
   busy?: boolean
 }>()

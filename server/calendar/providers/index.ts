@@ -1,3 +1,4 @@
+import type { CalendarProvider } from '../types'
 import createDemoCalendarProvider from './demo'
 import createMicrosoftCalendarProvider from './microsoft'
 import graph from '../../microsoft/graph'
@@ -10,7 +11,7 @@ const calendarProviders = {
   // The Graph client of the mail adapter: one queue per mailbox for both
   microsoft: createMicrosoftCalendarProvider({ graph }),
   ...(demo ? { demo } : {}),
-} satisfies Record<string, Calendar.Provider>
+} satisfies Record<string, CalendarProvider>
 
 /** Forgets the demo calendars' copies, for a fresh demo sign-in. */
 function resetDemo(): void {

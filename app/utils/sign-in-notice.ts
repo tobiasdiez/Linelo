@@ -1,4 +1,5 @@
 import type { LocationQuery } from 'vue-router'
+import type { SignInNotice } from '~/types/session'
 
 /** Microsoft's codes for "an admin has to consent first". */
 const APPROVAL_CODES = ['AADSTS65001', 'AADSTS90094', 'AADSTS90095']
@@ -12,7 +13,7 @@ function first(value: LocationQuery[string] | undefined): string {
  * Maps `?error=` and `error_description` (passed through by Better Auth from
  * Microsoft, or its own codes) and `?reason=` to a notice. `undefined` for a plain visit.
  */
-function signInNotice(query: LocationQuery): Session.SignInNotice | undefined {
+function signInNotice(query: LocationQuery): SignInNotice | undefined {
   const error = first(query.error)
   if (!error) {
     const reason = first(query.reason)

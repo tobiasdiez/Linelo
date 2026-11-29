@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test'
+import type { Answers } from '#server/ranking/types'
+import type { Envelope } from '#server/mail/types'
+import type { InboxResponse } from '#shared/api/inbox'
 import calendarTime from '#shared/utils/calendar-time'
 import inboxBuilders from '~/data/inbox-builders'
 import indexStore from '#server/ranking/index-store'
@@ -14,12 +17,12 @@ const HOURS = { ask: 3, newer: 4, older: 5 }
 const SIX = 6
 /** Over 1,500 characters: a long read. */
 const LONG_TEXT = 1501
-const ASKS_NOTHING: Ranking.Answers = {
+const ASKS_NOTHING: Answers = {
   asksMe: 0.1,
   automated: 0.05,
   timePressure: { score: 0, confidence: 0.9 },
 }
-const NEWSLETTER: Mail.Envelope['marks'] = {
+const NEWSLETTER: Envelope['marks'] = {
   unsubscribable: true,
   importance: 'normal',
   flagged: false,
@@ -31,7 +34,7 @@ function readingJudge() {
   return fakeJudge(input => (input.text.includes('ask') ? rankingFakes.asks : ASKS_NOTHING))
 }
 
-async function setup(unread: Mail.Envelope[], { count = 1 } = {}) {
+async function setup(unread: Envelope[], { count = 1 } = {}) {
   const { db, accountIds } = await rankingFakes.database(count)
   // The other mailboxes hold copies of the same mail, each a minute older
   const mailboxes = accountIds.map((accountId, index) =>
@@ -75,7 +78,7 @@ async function setup(unread: Mail.Envelope[], { count = 1 } = {}) {
   return { db, accountIds, mailboxes, syncToEnd, load, later }
 }
 
-function threadIds(response: Inbox.InboxResponse): string[] {
+function threadIds(response: InboxResponse): string[] {
   return response.items.map(item => item.thread.id.slice(item.thread.accountId.length + 1))
 }
 

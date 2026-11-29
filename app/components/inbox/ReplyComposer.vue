@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import ComposerActions from './ComposerActions.vue'
+import type { ReplyRecipients } from '#shared/utils/reply-all-recipients'
+import type { TaskDraft } from '#shared/api/inbox'
 import type { UTextarea } from '#components'
 import formatRecipients from '~/utils/format-recipients'
 
@@ -12,9 +14,9 @@ const {
   busy = false,
 } = defineProps<{
   /** Who the reply goes to. Without anyone in "to" (a note to self) it cannot be sent. */
-  recipients: Inbox.ReplyRecipients
+  recipients: ReplyRecipients
   /** Offered as an optional task to create after sending. */
-  followUpTask?: Inbox.TaskDraft
+  followUpTask?: TaskDraft
   /** True while the reply is being sent: the text is read-only, focus stays where it is. */
   busy?: boolean
 }>()

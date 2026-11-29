@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vite-plus/test'
+import type { CalendarEvent } from '#shared/api/calendar'
+import type { Connection } from '#server/mail/types'
+import type { EventContent } from '#server/calendar/types'
 import createDemoCalendarProvider from '#server/calendar/providers/demo'
 
 // A Monday; the demo calendars are relative to it
 const NOW = new Date('2026-11-16T09:00:00Z')
 const TWO_WEEKS = { from: '2026-11-16T00:00:00Z', to: '2026-11-30T00:00:00Z' }
 
-function connection(id: string): Mail.Connection {
+function connection(id: string): Connection {
   return {
     account: { id, address: { name: 'Mara Lindqvist', email: 'mara.lindqvist@northwind.co' } },
     accessToken: () => Promise.reject(new Error('The demo calendars need no token')),
@@ -13,7 +16,7 @@ function connection(id: string): Mail.Connection {
 }
 
 /** The ids of the events that are the all-hands meeting. */
-function allHands(events: Calendar.Event[]): string[] {
+function allHands(events: CalendarEvent[]): string[] {
   return events.filter(event => event.iCalUId === 'all-hands-ical').map(event => event.id)
 }
 
@@ -21,7 +24,7 @@ function provider() {
   return createDemoCalendarProvider({ now: () => NOW })
 }
 
-const content: Calendar.EventContent = {
+const content: EventContent = {
   subject: 'Build night',
   body: { contentType: 'text', content: 'Pizza from 18:30.' },
   start: { dateTime: '2026-11-17T17:00:00', timeZone: 'UTC' },
@@ -30,7 +33,7 @@ const content: Calendar.EventContent = {
   location: 'Lab 2',
 }
 
-const weekly: Calendar.EventContent = {
+const weekly: EventContent = {
   subject: 'Club meeting',
   body: { contentType: 'text', content: '' },
   start: { dateTime: '2026-11-18T17:00:00', timeZone: 'UTC' },

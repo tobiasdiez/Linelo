@@ -1,3 +1,6 @@
+import type { ForwardRequest, ReplyRequest } from '#shared/api/inbox'
+import type { Mailbox } from './types'
+import type { Validated } from '#shared/utils/guards'
 import guards from '#shared/utils/guards'
 import mailboxLookup from './mailbox-lookup'
 
@@ -6,7 +9,7 @@ const MAX_TEXT_LENGTH = 100_000
 /** Exchange Online's own limit of recipients per message. */
 const MAX_RECIPIENTS = 500
 
-/** The fields of every request that acts on a message (`Inbox.MessageActionRequest`). */
+/** The fields of every request that acts on a message (`MessageActionRequest`). */
 const messageAction = {
   accountId: guards.nonEmptyString,
   messageId: guards.nonEmptyString,
@@ -17,8 +20,8 @@ const messageAction = {
  * Validates the body of `POST /api/mail/reply`: a reply with text, someone to
  * reply to, and at most 500 recipients in all.
  */
-function validateReply(body: unknown): Inbox.Validated<Inbox.ReplyRequest> {
-  const validated = guards.validate<Inbox.ReplyRequest>(body, {
+function validateReply(body: unknown): Validated<ReplyRequest> {
+  const validated = guards.validate<ReplyRequest>(body, {
     ...messageAction,
     body: guards.text(MAX_TEXT_LENGTH, { required: true }),
     to: guards.listOf(guards.participant, { min: 1, max: MAX_RECIPIENTS }),
@@ -32,8 +35,8 @@ function validateReply(body: unknown): Inbox.Validated<Inbox.ReplyRequest> {
 }
 
 /** Validates the body of `POST /api/mail/forward`: exactly one recipient, for now. */
-function validateForward(body: unknown): Inbox.Validated<Inbox.ForwardRequest> {
-  return guards.validate<Inbox.ForwardRequest>(body, {
+function validateForward(body: unknown): Validated<ForwardRequest> {
+  return guards.validate<ForwardRequest>(body, {
     ...messageAction,
     to: guards.listOf(guards.participant, { min: 1, max: 1 }),
     note: guards.text(MAX_TEXT_LENGTH),
@@ -46,7 +49,7 @@ function validateForward(body: unknown): Inbox.Validated<Inbox.ForwardRequest> {
  * the next refresh instead, with the user's answer in it.
  */
 async function markAsReadQuietly(
-  { provider, connection }: Mail.Mailbox,
+  { provider, connection }: Mailbox,
   messageIds: readonly string[],
 ): Promise<void> {
   if (messageIds.length === 0) {
@@ -65,8 +68,8 @@ async function markAsReadQuietly(
  * surely) sent, or the account is not one of the user's mailboxes.
  */
 async function reply(
-  mailboxes: readonly Mail.Mailbox[],
-  { accountId, markAsRead, ...outgoingReply }: Inbox.ReplyRequest,
+  mailboxes: readonly Mailbox[],
+  { accountId, markAsRead, ...outgoingReply }: ReplyRequest,
 ): Promise<void> {
   const mailbox = mailboxLookup.findMailbox(mailboxes, accountId)
   await mailbox.provider.reply(mailbox.connection, outgoingReply)
@@ -75,8 +78,8 @@ async function reply(
 
 /** Forwards the message, then marks the thread's unread messages as read; see `reply`. */
 async function forward(
-  mailboxes: readonly Mail.Mailbox[],
-  { accountId, markAsRead, ...outgoingForward }: Inbox.ForwardRequest,
+  mailboxes: readonly Mailbox[],
+  { accountId, markAsRead, ...outgoingForward }: ForwardRequest,
 ): Promise<void> {
   const mailbox = mailboxLookup.findMailbox(mailboxes, accountId)
   await mailbox.provider.forward(mailbox.connection, outgoingForward)

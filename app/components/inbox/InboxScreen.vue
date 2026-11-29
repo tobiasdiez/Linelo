@@ -1,15 +1,17 @@
 <script setup lang="ts">
 import DecisionRail from './DecisionRail.vue'
+import type { QueueItem } from '#shared/api/inbox'
+import type { TerminalAction } from '#shared/utils/decision-queue'
 import ThreadView from './ThreadView.vue'
 
 const { item, busy = false } = defineProps<{
-  item: Inbox.QueueItem
+  item: QueueItem
   /** True while an action is being carried out. */
   busy?: boolean
 }>()
 
 const emit = defineEmits<{
-  resolve: [action: Inbox.TerminalAction]
+  resolve: [action: TerminalAction]
 }>()
 </script>
 

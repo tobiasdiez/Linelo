@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { Participant, Thread } from '#shared/api/inbox'
 import MessageView from './MessageView.vue'
 import ThreadMessageRow from './ThreadMessageRow.vue'
 import WhyShownHint from './WhyShownHint.vue'
@@ -6,7 +7,7 @@ import latestMessage from '#shared/utils/latest-message'
 import participants from '#shared/utils/participants'
 
 const { thread, whyShown } = defineProps<{
-  thread: Inbox.Thread
+  thread: Thread
   /** One line explaining why the thread is shown now. */
   whyShown: string
 }>()
@@ -19,7 +20,7 @@ const messageCount = computed(() =>
   thread.messages.length === 1 ? '1 message' : `${thread.messages.length} messages`,
 )
 const participantNames = computed(() => {
-  const everyone: Inbox.Participant[] = []
+  const everyone: Participant[] = []
   for (const message of thread.messages) {
     everyone.push(message.from, ...message.to, ...message.cc)
   }

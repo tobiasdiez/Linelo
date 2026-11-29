@@ -2,6 +2,8 @@
 import CalendarConnect from '~/components/calendar/CalendarConnect.vue'
 import CalendarScreen from '~/components/calendar/CalendarScreen.vue'
 import CalendarStatus from '~/components/calendar/CalendarStatus.vue'
+import type { ConnectNotice } from '~/types/session'
+import type { DecisionVerb } from '#shared/api/calendar'
 import calendarClock from '~/utils/calendar-clock'
 import calendarTime from '#shared/utils/calendar-time'
 import keepOnOutsideEscape from '~/utils/keep-on-outside-escape'
@@ -34,13 +36,13 @@ const retrying = ref(false)
 const connecting = ref(false)
 const connectFailed = ref(false)
 /** The decision in flight, once the wait is noticeable. */
-const pending = ref<Calendar.DecisionVerb>()
+const pending = ref<DecisionVerb>()
 /** The week a button moved to, said once it is there. */
 const announcement = ref('')
 
 const shownMonday = computed(() => (viewer.value ? calendar.monday.value : undefined))
 
-const connectNotice = computed<Session.ConnectNotice | undefined>(() => {
+const connectNotice = computed<ConnectNotice | undefined>(() => {
   if (connectFailed.value) {
     return 'failed'
   }
@@ -183,7 +185,7 @@ async function onUndo(decisionId: string): Promise<void> {
   }
 }
 
-async function onDecide(decision: Calendar.DecisionVerb): Promise<void> {
+async function onDecide(decision: DecisionVerb): Promise<void> {
   const timer = setTimeout(() => {
     pending.value = decision
   }, PENDING_DELAY_MS)

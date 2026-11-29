@@ -1,8 +1,9 @@
 <script setup lang="ts">
+import type { WeekNotice } from '~/types/calendar-view'
 import calendarLocale from '#shared/utils/calendar-locale'
 
 const { notice, busy = false } = defineProps<{
-  notice: CalendarView.Notice
+  notice: WeekNotice
   /** True while trying the other calendars again. */
   busy?: boolean
 }>()

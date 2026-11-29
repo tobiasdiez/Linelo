@@ -1,4 +1,5 @@
 import type { ComputedRef, WritableComputedRef } from 'vue'
+import type { ReplySuggestion } from '#shared/api/inbox'
 
 const MANUAL_DRAFT_KEY = 'manual'
 
@@ -14,7 +15,7 @@ interface ReplyDrafts {
  * reply) for as long as the component lives, so going back and reopening the
  * composer does not lose work.
  */
-function useReplyDrafts(chosenReply: ComputedRef<Inbox.ReplySuggestion | undefined>): ReplyDrafts {
+function useReplyDrafts(chosenReply: ComputedRef<ReplySuggestion | undefined>): ReplyDrafts {
   const drafts = reactive(new Map<string, string>())
   const followUps = reactive(new Map<string, boolean>())
   const key = computed(() => chosenReply.value?.id ?? MANUAL_DRAFT_KEY)

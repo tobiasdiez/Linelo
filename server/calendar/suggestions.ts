@@ -1,3 +1,4 @@
+import type { CalendarEvent, CalendarSuggestion, TimeRange } from '#shared/api/calendar'
 import calendarTime from '#shared/utils/calendar-time'
 
 /*
@@ -14,16 +15,16 @@ const { spanOf } = calendarTime
 
 interface SourceEvents {
   source: { id: string; name: string }
-  events: readonly Calendar.Event[]
+  events: readonly CalendarEvent[]
 }
 
 interface Input {
-  range: Calendar.Range
+  range: TimeRange
   now: Date
   /** Events of the active sources, read for (at least) the range. */
   sources: readonly SourceEvents[]
   /** Events of the main calendar for the same range. */
-  main: readonly Calendar.Event[]
+  main: readonly CalendarEvent[]
   /** Keys of the decided events (`<sourceId>:<sourceEventId>`). */
   decided: ReadonlySet<string>
   /** Keys to leave out, such as those the week shows already. */
@@ -43,20 +44,20 @@ function keyOf(sourceId: string, eventId: string): string {
 }
 
 /** Whether the event overlaps the range at all. */
-function overlapsRange(event: Calendar.Event, range: Calendar.Range): boolean {
+function overlapsRange(event: CalendarEvent, range: TimeRange): boolean {
   const { start, end } = spanOf(event)
   const from = Date.parse(range.from)
   return start < Date.parse(range.to) && (end > from || start >= from)
 }
 
 /** Whether the event starts in the range: where a suggestion is shown. */
-function startsIn(event: Calendar.Event, range: Calendar.Range): boolean {
+function startsIn(event: CalendarEvent, range: TimeRange): boolean {
   const { start } = spanOf(event)
   return start >= Date.parse(range.from) && start < Date.parse(range.to)
 }
 
 /** Still ahead: a timed event that has not started, an all-day one that has not ended. */
-function isAhead(event: Calendar.Event, now: Date): boolean {
+function isAhead(event: CalendarEvent, now: Date): boolean {
   return event.allDay
     ? calendarTime.dayStart(event.end) > now.getTime()
     : Date.parse(event.start) >= now.getTime()
@@ -64,8 +65,8 @@ function isAhead(event: Calendar.Event, now: Date): boolean {
 
 /** The rules every suggestion passes, also checked when a decision names an event directly. */
 function verdictOf(
-  event: Calendar.Event,
-  { now, main }: { now: Date; main: readonly Calendar.Event[] },
+  event: CalendarEvent,
+  { now, main }: { now: Date; main: readonly CalendarEvent[] },
 ): Verdict {
   if (event.cancelled || event.private || event.exception) {
     return 'hidden'
@@ -77,7 +78,7 @@ function verdictOf(
 }
 
 /** Whether a timed event collides with one of the user's timed events. */
-function collides(event: Calendar.Event, main: readonly Calendar.Event[]): boolean {
+function collides(event: CalendarEvent, main: readonly CalendarEvent[]): boolean {
   if (event.allDay) {
     return false
   }
@@ -102,8 +103,8 @@ function suggest({
   main,
   decided,
   exclude = new Set(),
-}: Input): Calendar.Suggestion[] {
-  const found = new Map<string, Calendar.Suggestion>()
+}: Input): CalendarSuggestion[] {
+  const found = new Map<string, CalendarSuggestion>()
   for (const { source, events } of sources) {
     const candidates = calendarTime.byStart(
       events.filter(
@@ -133,9 +134,9 @@ function suggest({
 
 /** The suggestions with the patterns of their series, by key. */
 function withSummaries(
-  list: readonly Calendar.Suggestion[],
+  list: readonly CalendarSuggestion[],
   summaries: ReadonlyMap<string, string>,
-): Calendar.Suggestion[] {
+): CalendarSuggestion[] {
   return list.map(suggestion => {
     const summary = suggestion.series && summaries.get(suggestion.key)
     return summary ? { ...suggestion, series: { summary } } : suggestion
@@ -148,7 +149,7 @@ function horizonEnd(now: Date): Date {
 }
 
 /** From now to the horizon: what the sync compares, and where a series is judged. */
-function horizon(now: Date): Calendar.Range {
+function horizon(now: Date): TimeRange {
   return { from: now.toISOString(), to: horizonEnd(now).toISOString() }
 }
 

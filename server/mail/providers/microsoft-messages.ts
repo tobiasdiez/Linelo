@@ -5,11 +5,17 @@ import type {
   NullableOption,
   Recipient,
 } from '@microsoft/microsoft-graph-types'
+import type { Envelope, ListedMessage, Marks, ProviderThread, SentEnvelope } from '../types'
+import type {
+  Attachment as InboxAttachment,
+  Message as InboxMessage,
+  Participant,
+} from '#shared/api/inbox'
 import isRecord from '#shared/utils/is-record'
 
 /** A Graph message, parsed into what the inbox needs plus what filtering and sorting need. */
 interface GraphMessage {
-  message: Inbox.Message
+  message: InboxMessage
   conversationId: string
   folderId: string | undefined
   subject: string
@@ -18,7 +24,7 @@ interface GraphMessage {
   receivedAt: string
 }
 
-const UNKNOWN_SENDER: Inbox.Participant = { name: 'Unknown sender', email: '' }
+const UNKNOWN_SENDER: Participant = { name: 'Unknown sender', email: '' }
 /** The extended property that holds the List-Unsubscribe header (PidTagListUnsubscribe). */
 const LIST_UNSUBSCRIBE = 'String 0x1045'
 const REPLY_PREFIXES = /^(?:\s*(?:re|fw|fwd|aw|wg)\s*:)+\s*/i
@@ -31,15 +37,13 @@ function isMessage(value: unknown): value is Message {
   return isRecord(value)
 }
 
-function participant(
-  recipient: NullableOption<Recipient> | undefined,
-): Inbox.Participant | undefined {
+function participant(recipient: NullableOption<Recipient> | undefined): Participant | undefined {
   const email = recipient?.emailAddress?.address ?? ''
   const name = recipient?.emailAddress?.name ?? ''
   return email || name ? { name: name || email, email } : undefined
 }
 
-function participants(recipients: NullableOption<Recipient[]> | undefined): Inbox.Participant[] {
+function participants(recipients: NullableOption<Recipient[]> | undefined): Participant[] {
   return (recipients ?? []).map(entry => participant(entry)).filter(entry => entry !== undefined)
 }
 
@@ -77,14 +81,14 @@ function plainText(body: NullableOption<ItemBody> | undefined): string {
 }
 
 /** File attachments only: inline images are part of the body. */
-function attachments(list: NullableOption<Attachment[]> | undefined): Inbox.Attachment[] {
+function attachments(list: NullableOption<Attachment[]> | undefined): InboxAttachment[] {
   return (list ?? []).flatMap(({ id, name, size, isInline }) =>
     id && name && !isInline ? [{ id, name, sizeBytes: size ?? 0 }] : [],
   )
 }
 
 /** Who sent the message: `from`, else `sender`. */
-function senderOf(value: Message): Inbox.Participant {
+function senderOf(value: Message): Participant {
   return participant(value.from) ?? participant(value.sender) ?? UNKNOWN_SENDER
 }
 
@@ -100,7 +104,7 @@ function parse(value: Message): GraphMessage | undefined {
   if (!id || !conversationId || !receivedAt) {
     return undefined
   }
-  const message: Inbox.Message = {
+  const message: InboxMessage = {
     id,
     from: senderOf(value),
     replyTo: participants(value.replyTo),
@@ -136,18 +140,14 @@ function parseList(body: unknown): GraphMessage[] {
 }
 
 /** A message's id, conversation and time, or `undefined` when one is missing. */
-function listedOf({
-  id,
-  conversationId,
-  receivedDateTime,
-}: Message): Mail.ListedMessage | undefined {
+function listedOf({ id, conversationId, receivedDateTime }: Message): ListedMessage | undefined {
   return id && conversationId && receivedDateTime
     ? { id, threadId: conversationId, receivedAt: receivedDateTime }
     : undefined
 }
 
 /** Messages of a listing with their id, conversation and time; others are skipped. */
-function parseListed(body: unknown): Mail.ListedMessage[] {
+function parseListed(body: unknown): ListedMessage[] {
   return entries(body)
     .map(entry => listedOf(entry))
     .filter(entry => entry !== undefined)
@@ -165,7 +165,7 @@ function unsubscribable(value: Message): boolean {
   )
 }
 
-function marks(value: Message): Mail.Marks {
+function marks(value: Message): Marks {
   return {
     unsubscribable: unsubscribable(value),
     importance: value.importance ?? 'normal',
@@ -175,7 +175,7 @@ function marks(value: Message): Mail.Marks {
 }
 
 /** One message of a judge page, or `undefined` when it lacks what the ranking needs. */
-function parseEnvelope(value: Message): Mail.Envelope | undefined {
+function parseEnvelope(value: Message): Envelope | undefined {
   const listed = listedOf(value)
   if (!listed) {
     return undefined
@@ -193,14 +193,14 @@ function parseEnvelope(value: Message): Mail.Envelope | undefined {
 }
 
 /** The envelopes of a judge page. */
-function parseEnvelopes(body: unknown): Mail.Envelope[] {
+function parseEnvelopes(body: unknown): Envelope[] {
   return entries(body)
     .map(entry => parseEnvelope(entry))
     .filter(entry => entry !== undefined)
 }
 
 /** Whom the sent messages of a listing went to; a message without a time is skipped. */
-function parseSent(body: unknown): Mail.SentEnvelope[] {
+function parseSent(body: unknown): SentEnvelope[] {
   return entries(body).flatMap(value =>
     value.sentDateTime
       ? [
@@ -227,7 +227,7 @@ function cleanSubject(subject: string): string {
 function toThread(
   messages: readonly GraphMessage[],
   hiddenFolderIds: ReadonlySet<string>,
-): Mail.Thread | undefined {
+): ProviderThread | undefined {
   const shown = messages
     .filter(entry => !entry.isDraft && !(entry.folderId && hiddenFolderIds.has(entry.folderId)))
     .toSorted((first, second) => Date.parse(first.receivedAt) - Date.parse(second.receivedAt))

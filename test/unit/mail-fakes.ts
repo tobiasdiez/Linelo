@@ -1,26 +1,34 @@
+import type {
+  ListedMessage,
+  Connection as MailConnection,
+  MailProvider,
+  Mailbox,
+  ProviderThread,
+} from '#server/mail/types'
+import type { Participant } from '#shared/api/inbox'
 import { vi } from 'vite-plus/test'
 
-const MARA: Inbox.Participant = { name: 'Mara Lindqvist', email: 'mara.lindqvist@northwind.co' }
+const MARA: Participant = { name: 'Mara Lindqvist', email: 'mara.lindqvist@northwind.co' }
 
-type Connection = Mail.Connection & {
-  accessToken: ReturnType<typeof vi.fn<Mail.Connection['accessToken']>>
+type Connection = MailConnection & {
+  accessToken: ReturnType<typeof vi.fn<MailConnection['accessToken']>>
 }
 
 /** A connection whose token is `stored-token`, or `refreshed-token` when a refresh is forced. */
-function fakeConnection(id = 'account-1', address: Inbox.Participant = MARA): Connection {
+function fakeConnection(id = 'account-1', address: Participant = MARA): Connection {
   return {
     account: { id, address },
-    accessToken: vi.fn<Mail.Connection['accessToken']>(async options =>
+    accessToken: vi.fn<MailConnection['accessToken']>(async options =>
       options?.force ? 'refreshed-token' : 'stored-token',
     ),
   }
 }
 
-type Spy<Name extends keyof Mail.Provider> = ReturnType<
-  typeof vi.fn<Extract<Mail.Provider[Name], (...args: never[]) => unknown>>
+type Spy<Name extends keyof MailProvider> = ReturnType<
+  typeof vi.fn<Extract<MailProvider[Name], (...args: never[]) => unknown>>
 >
 
-type Provider = Mail.Provider & {
+type Provider = MailProvider & {
   listUnreadIds: Spy<'listUnreadIds'>
   listUnread: Spy<'listUnread'>
   loadThreads: Spy<'loadThreads'>
@@ -31,7 +39,7 @@ type Provider = Mail.Provider & {
 }
 
 /** The latest unread message of each thread, as a listing names it, newest first. */
-function listed(threads: readonly Mail.Thread[]): Mail.ListedMessage[] {
+function listed(threads: readonly ProviderThread[]): ListedMessage[] {
   return threads
     .flatMap(thread => {
       const message = thread.messages.findLast(entry => entry.unread)
@@ -45,29 +53,29 @@ function listed(threads: readonly Mail.Thread[]): Mail.ListedMessage[] {
  * `Mail.Send`, marks anything as read, and sends anything. It lists no envelopes and
  * no sent mail unless told to.
  */
-function fakeProvider(threads: Mail.Thread[] = []): Provider {
+function fakeProvider(threads: ProviderThread[] = []): Provider {
   return {
     mailScopes: ['Mail.ReadWrite', 'Mail.Send'],
-    listUnreadIds: vi.fn<Mail.Provider['listUnreadIds']>(async () => listed(threads)),
-    listUnread: vi.fn<Mail.Provider['listUnread']>(async () => []),
-    loadThreads: vi.fn<Mail.Provider['loadThreads']>(async (_, threadIds) => {
+    listUnreadIds: vi.fn<MailProvider['listUnreadIds']>(async () => listed(threads)),
+    listUnread: vi.fn<MailProvider['listUnread']>(async () => []),
+    loadThreads: vi.fn<MailProvider['loadThreads']>(async (_, threadIds) => {
       const byId = new Map(threads.map(thread => [thread.id, thread]))
       const found = threadIds.flatMap(id => byId.get(id) ?? [])
       return { threads: found, finished: threadIds.filter(id => !byId.has(id)) }
     }),
-    listSent: vi.fn<Mail.Provider['listSent']>(async () => []),
-    setRead: vi.fn<Mail.Provider['setRead']>(async () => undefined),
-    reply: vi.fn<Mail.Provider['reply']>(async () => undefined),
-    forward: vi.fn<Mail.Provider['forward']>(async () => undefined),
+    listSent: vi.fn<MailProvider['listSent']>(async () => []),
+    setRead: vi.fn<MailProvider['setRead']>(async () => undefined),
+    reply: vi.fn<MailProvider['reply']>(async () => undefined),
+    forward: vi.fn<MailProvider['forward']>(async () => undefined),
   }
 }
 
 /** A Microsoft mailbox with a fake provider listing these threads. */
 function fakeMailbox(
   id: string,
-  address: Inbox.Participant = MARA,
-  threads: Mail.Thread[] = [],
-): Mail.Mailbox & { provider: Provider; connection: Connection } {
+  address: Participant = MARA,
+  threads: ProviderThread[] = [],
+): Mailbox & { provider: Provider; connection: Connection } {
   return {
     providerId: 'microsoft',
     provider: fakeProvider(threads),

@@ -1,4 +1,5 @@
 import MailError from '../mail/mail-error'
+import type { Mailbox } from '../mail/types'
 import auth from './auth'
 import connections from '../mail/connections'
 import createTokenSource from '../auth/token-source'
@@ -9,7 +10,7 @@ import mailProviders from '../mail/providers'
 const tokens = createTokenSource(auth)
 
 /** The signed-in user's mail accounts, ready to be asked for mail. */
-function mailboxesOf(userId: string): Promise<Mail.Mailbox[]> {
+function mailboxesOf(userId: string): Promise<Mailbox[]> {
   return connections.loadMailboxes({ db, providers: mailProviders, tokens }, userId)
 }
 

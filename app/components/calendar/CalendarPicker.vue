@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import type { CalendarsResponse, ListedCalendar } from '#shared/api/calendar'
+import type { LoadStatus } from '~/types/calendar-view'
+
 const SKELETON_LINES = 3
 
 const {
@@ -8,8 +11,8 @@ const {
   choices = {},
 } = defineProps<{
   open?: boolean
-  listing?: Calendar.CalendarsResponse
-  status: CalendarView.Status
+  listing?: CalendarsResponse
+  status: LoadStatus
   /** Choices still being saved, by calendar: shown as made. */
   choices?: Readonly<Record<string, boolean>>
 }>()
@@ -20,7 +23,7 @@ const emit = defineEmits<{
   /** The panel is gone: focus goes back to where the picker was opened from. */
   closed: []
   /** The user ticked or unticked a calendar; applies at once. */
-  choose: [calendar: Calendar.ListedCalendar, chosen: boolean]
+  choose: [calendar: ListedCalendar, chosen: boolean]
   retry: []
 }>()
 
@@ -44,11 +47,11 @@ const othersHeadingId = useId()
 const main = computed(() => listing?.calendars.find(calendar => calendar.main))
 const others = computed(() => listing?.calendars.filter(calendar => !calendar.main) ?? [])
 
-function isChosen(calendar: Calendar.ListedCalendar): boolean {
+function isChosen(calendar: ListedCalendar): boolean {
   return choices[calendar.externalId] ?? calendar.sourceId !== undefined
 }
 
-function choose(calendar: Calendar.ListedCalendar, value: boolean | 'indeterminate'): void {
+function choose(calendar: ListedCalendar, value: boolean | 'indeterminate'): void {
   emit('choose', calendar, value === true)
 }
 </script>

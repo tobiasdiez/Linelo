@@ -1,10 +1,11 @@
 <script setup lang="ts">
+import type { FreeRun, WeekDay } from '~/types/calendar-view'
 import DayGroup from './DayGroup.vue'
 import calendarBuilders from '~/data/calendar-builders'
 
 const { stories, timeZone } = calendarBuilders
 
-const thursday: CalendarView.Day = {
+const thursday: WeekDay = {
   kind: 'day',
   date: '2026-11-19',
   today: false,
@@ -15,15 +16,15 @@ const thursday: CalendarView.Day = {
   ],
   moreFrom: ['Choir'],
 }
-const freeToday: CalendarView.Day = {
+const freeToday: WeekDay = {
   kind: 'day',
   date: '2026-11-17',
   today: true,
   rows: [],
   moreFrom: [],
 }
-const freeRun: CalendarView.FreeRun = { kind: 'free', from: '2026-11-20', to: '2026-11-22' }
-const freeDay: CalendarView.FreeRun = { kind: 'free', from: '2026-11-18', to: '2026-11-18' }
+const freeRun: FreeRun = { kind: 'free', from: '2026-11-20', to: '2026-11-22' }
+const freeDay: FreeRun = { kind: 'free', from: '2026-11-18', to: '2026-11-18' }
 </script>
 
 <template>

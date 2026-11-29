@@ -1,3 +1,5 @@
+import type { CalendarEvent, CalendarSuggestion, WeekEvent } from '#shared/api/calendar'
+import type { WeekGroup, WeekRow } from '~/types/calendar-view'
 import formatEventTime from './format-event-time'
 import week from './week'
 
@@ -9,8 +11,8 @@ import week from './week'
 
 interface WeekInput {
   monday: string
-  events: readonly Calendar.CalendarEvent[]
-  suggestions: readonly Calendar.Suggestion[]
+  events: readonly WeekEvent[]
+  suggestions: readonly CalendarSuggestion[]
   timeZone: string
   /** Today's date in the zone. */
   today: string
@@ -20,7 +22,7 @@ interface WeekInput {
 const SUGGESTIONS_PER_DAY = 3
 
 /** Sorts a day: all-day events first, then by start; own events before suggestions at the same time. */
-function order(row: CalendarView.Row): [number, number, number] {
+function order(row: WeekRow): [number, number, number] {
   const event = row.kind === 'event' ? row.event : row.suggestion.event
   return [
     event.allDay ? 0 : 1,
@@ -29,7 +31,7 @@ function order(row: CalendarView.Row): [number, number, number] {
   ]
 }
 
-function compareRows(first: CalendarView.Row, second: CalendarView.Row): number {
+function compareRows(first: WeekRow, second: WeekRow): number {
   const [a1, b1, c1] = order(first)
   const [a2, b2, c2] = order(second)
   return a1 - a2 || b1 - b2 || c1 - c2
@@ -37,9 +39,9 @@ function compareRows(first: CalendarView.Row, second: CalendarView.Row): number 
 
 /** The suggestions a day shows: the first three, with the active one swapped in when it comes later. */
 function visibleSuggestions(
-  list: readonly Calendar.Suggestion[],
+  list: readonly CalendarSuggestion[],
   activeKey: string | undefined,
-): { shown: Calendar.Suggestion[]; hidden: Calendar.Suggestion[] } {
+): { shown: CalendarSuggestion[]; hidden: CalendarSuggestion[] } {
   const shown = list.slice(0, SUGGESTIONS_PER_DAY)
   const active = list.find(entry => entry.key === activeKey)
   if (active && !shown.includes(active)) {
@@ -50,7 +52,7 @@ function visibleSuggestions(
 
 /** The days of the week an event covers: from its first day (or Monday) to its last (or Sunday). */
 function daysOf(
-  event: Calendar.Event,
+  event: CalendarEvent,
   { monday, timeZone }: { monday: string; timeZone: string },
 ): string[] {
   const first = formatEventTime.dayOf(event, timeZone)
@@ -69,7 +71,7 @@ function groupWeek({
   timeZone,
   today,
   activeKey,
-}: WeekInput): CalendarView.Group[] {
+}: WeekInput): WeekGroup[] {
   const eventRows = Map.groupBy(
     events.flatMap(event =>
       daysOf(event, { monday, timeZone }).map(date => ({
@@ -83,10 +85,10 @@ function groupWeek({
     const first = formatEventTime.dayOf(suggestion.event, timeZone)
     return first < monday ? monday : first
   })
-  const groups: CalendarView.Group[] = []
+  const groups: WeekGroup[] = []
   for (const date of week.days(monday)) {
     const { shown, hidden } = visibleSuggestions(suggestionsByDay.get(date) ?? [], activeKey)
-    const rows: CalendarView.Row[] = [
+    const rows: WeekRow[] = [
       ...(eventRows.get(date) ?? []).map(entry => entry.row),
       ...shown.map(suggestion => ({
         kind: 'suggestion' as const,

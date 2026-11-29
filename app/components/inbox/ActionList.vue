@@ -2,6 +2,7 @@
 import type { ComponentPublicInstance } from 'vue'
 import RailActionBar from './RailActionBar.vue'
 import RailHeading from './RailHeading.vue'
+import type { TerminalAction } from '#shared/utils/decision-queue'
 import decisionActions from '~/data/decision-actions'
 
 const { busy = false, pending = undefined } = defineProps<{
@@ -11,20 +12,20 @@ const { busy = false, pending = undefined } = defineProps<{
    */
   busy?: boolean
   /** The action being carried out, shown with a spinner. */
-  pending?: Inbox.TerminalAction['kind']
+  pending?: TerminalAction['kind']
 }>()
 
 const appConfig = useAppConfig()
 
 const emit = defineEmits<{
-  action: [kind: Inbox.TerminalAction['kind']]
+  action: [kind: TerminalAction['kind']]
 }>()
 
 const headingId = useId()
-const buttons = new Map<Inbox.TerminalAction['kind'], HTMLElement>()
+const buttons = new Map<TerminalAction['kind'], HTMLElement>()
 
 function setButton(
-  kind: Inbox.TerminalAction['kind'],
+  kind: TerminalAction['kind'],
   instance: Element | ComponentPublicInstance | null,
 ): void {
   const element: unknown = instance && '$el' in instance ? instance.$el : instance
@@ -36,11 +37,11 @@ function setButton(
 }
 
 /** Moves focus to the action's button, for example when the composer it opened closes. */
-function focusAction(kind: Inbox.TerminalAction['kind']): void {
+function focusAction(kind: TerminalAction['kind']): void {
   buttons.get(kind)?.focus()
 }
 
-function act(kind: Inbox.TerminalAction['kind']): void {
+function act(kind: TerminalAction['kind']): void {
   if (!busy) {
     emit('action', kind)
   }

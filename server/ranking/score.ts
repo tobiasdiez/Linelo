@@ -1,3 +1,13 @@
+import type {
+  Answers,
+  Correspondents,
+  Evaluation,
+  Factor,
+  FactorName,
+  Facts,
+  Standing,
+} from './types'
+import type { Tier } from '#shared/api/inbox'
 import calendarTime from '#shared/utils/calendar-time'
 
 /*
@@ -40,30 +50,30 @@ const WEIGHTS = {
 } as const
 
 interface Input {
-  facts: Ranking.Facts
+  facts: Facts
   /** Whom the owner writes to; the sender's standing is looked up here. */
-  correspondents: Ranking.Correspondents
+  correspondents: Correspondents
   /** The judge's answers; `null` while it has not answered. */
-  answers: Ranking.Answers | null
+  answers: Answers | null
   receivedAt: Date
   now: Date
 }
 
 /** What the rules work with: the facts and the owner's standing with the sender (`undefined`: never written to). */
 interface RuleInput extends Omit<Input, 'correspondents' | 'answers'> {
-  standing: Ranking.Standing | undefined
+  standing: Standing | undefined
 }
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(Math.max(value, min), max)
 }
 
-function factor(name: Ranking.FactorName, points: number, judged = false): Ranking.Factor {
+function factor(name: FactorName, points: number, judged = false): Factor {
   return { name, points, judged }
 }
 
 /** 10 times or more, 3 to 9 times, or once or twice. */
-function countFactor(sent: number): Ranking.Factor {
+function countFactor(sent: number): Factor {
   const { oftenFrom, often, someFrom, some, once } = WEIGHTS.standing
   if (sent >= oftenFrom) {
     return factor('writesOften', often)
@@ -71,7 +81,7 @@ function countFactor(sent: number): Ranking.Factor {
   return sent >= someFrom ? factor('writesOften', some) : factor('hasWritten', once)
 }
 
-function standingFactors(standing: Ranking.Standing | undefined, now: Date): Ranking.Factor[] {
+function standingFactors(standing: Standing | undefined, now: Date): Factor[] {
   if (!standing) {
     return []
   }
@@ -81,7 +91,7 @@ function standingFactors(standing: Ranking.Standing | undefined, now: Date): Ran
   return recent ? [count, factor('wroteRecently', WEIGHTS.wroteRecently.points)] : [count]
 }
 
-const ADDRESSING_FACTORS: Record<Ranking.Facts['addressing'], Ranking.FactorName> = {
+const ADDRESSING_FACTORS: Record<Facts['addressing'], FactorName> = {
   alone: 'toMeAlone',
   withOthers: 'toMeWithOthers',
   cc: 'cc',
@@ -102,7 +112,7 @@ function recencyPoints(receivedAt: Date, now: Date): number {
 }
 
 /** The facts' factors, apart from bulk, which caps what these add up to. */
-function ruleFactors({ facts, standing, receivedAt, now }: RuleInput): Ranking.Factor[] {
+function ruleFactors({ facts, standing, receivedAt, now }: RuleInput): Factor[] {
   const known = standing !== undefined
   const words = WEIGHTS.timeWords[facts.timeWords]
   const factors = [
@@ -136,9 +146,9 @@ function ruleFactors({ facts, standing, receivedAt, now }: RuleInput): Ranking.F
 }
 
 /** The judge's factors, only from confident answers; urgency halved without standing. */
-function judgeFactors(answers: Ranking.Answers, known: boolean): Ranking.Factor[] {
+function judgeFactors(answers: Answers, known: boolean): Factor[] {
   const { confident, asksMe, asksNothing, timePressurePerLevel, automated } = WEIGHTS.judge
-  const factors: Ranking.Factor[] = []
+  const factors: Factor[] = []
   if (answers.asksMe >= confident.yes) {
     factors.push(factor('asksMe', asksMe, true))
   } else if (answers.asksMe <= confident.no) {
@@ -155,11 +165,11 @@ function judgeFactors(answers: Ranking.Answers, known: boolean): Ranking.Factor[
   return factors.filter(entry => entry.points !== 0)
 }
 
-function sum(factors: readonly Ranking.Factor[]): number {
+function sum(factors: readonly Factor[]): number {
   return factors.reduce((total, entry) => total + entry.points, 0)
 }
 
-function tierOf(score: number): Ranking.Tier {
+function tierOf(score: number): Tier {
   if (score >= WEIGHTS.tiers.high) {
     return 'high'
   }
@@ -171,7 +181,7 @@ function tierOf(score: number): Ranking.Tier {
  * standing capped as bulk; the judge's confident answers within ±20; bulk held below 30;
  * the owner's flag as a floor of 90, applied last so a flagged message never sinks.
  */
-function evaluate({ correspondents, answers, ...input }: Input): Ranking.Evaluation {
+function evaluate({ correspondents, answers, ...input }: Input): Evaluation {
   const { facts } = input
   const standing = correspondents[facts.senderKey]
   const factors = ruleFactors({ ...input, standing })

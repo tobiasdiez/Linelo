@@ -1,4 +1,15 @@
+import type {
+  Connection,
+  Envelope,
+  Listing,
+  LoadedThreads,
+  MailProvider,
+  Marks,
+  OutgoingReply,
+  ProviderThread,
+} from '../types'
 import MailError from '../mail-error'
+import type { Message } from '#shared/api/inbox'
 import createInboxFixtures from '#shared/data/inbox-fixtures'
 import participants from '#shared/utils/participants'
 
@@ -9,7 +20,7 @@ import participants from '#shared/utils/participants'
  */
 
 interface DemoMailbox {
-  threads: Mail.Thread[]
+  threads: ProviderThread[]
   /** Read state changed in this mailbox, by message id; everything else is as in the fixtures. */
   readState: Map<string, boolean>
 }
@@ -23,27 +34,27 @@ interface Dependencies {
 const PREVIEW_LENGTH = 255
 
 /** How Outlook would mark the example messages: personal mail sorted under Focused, the newsletter a list. */
-const DEFAULT_MARKS: Mail.Marks = {
+const DEFAULT_MARKS: Marks = {
   unsubscribable: false,
   importance: 'normal',
   flagged: false,
   sorting: 'focused',
 }
-const DEMO_MARKS: Readonly<Record<string, Partial<Mail.Marks>>> = {
+const DEMO_MARKS: Readonly<Record<string, Partial<Marks>>> = {
   'newsletter-1': { unsubscribable: true, sorting: 'other' },
 }
 
 /** An unread message and the thread it belongs to. */
 interface UnreadMessage {
-  message: Inbox.Message
-  thread: Mail.Thread
+  message: Message
+  thread: ProviderThread
 }
 
 function newestFirst(first: { sentAt: string }, second: { sentAt: string }): number {
   return Date.parse(second.sentAt) - Date.parse(first.sentAt)
 }
 
-function toEnvelope({ message, thread }: UnreadMessage): Mail.Envelope {
+function toEnvelope({ message, thread }: UnreadMessage): Envelope {
   return {
     id: message.id,
     threadId: thread.id,
@@ -58,7 +69,7 @@ function toEnvelope({ message, thread }: UnreadMessage): Mail.Envelope {
   }
 }
 
-function createDemoProvider({ now = () => new Date() }: Dependencies = {}): Mail.Provider {
+function createDemoProvider({ now = () => new Date() }: Dependencies = {}): MailProvider {
   const mailboxes = new Map<string, DemoMailbox>()
   /** Numbers the sent messages, so their ids are unique. */
   let sentCount = 0
@@ -80,8 +91,8 @@ function createDemoProvider({ now = () => new Date() }: Dependencies = {}): Mail
     return found
   }
 
-  function withReadState(thread: Mail.Thread, demo: DemoMailbox): Mail.Thread {
-    function current(message: Inbox.Message): Inbox.Message {
+  function withReadState(thread: ProviderThread, demo: DemoMailbox): ProviderThread {
+    function current(message: Message): Message {
       const read = demo.readState.get(message.id)
       return read === undefined ? message : { ...message, unread: !read }
     }
@@ -89,13 +100,13 @@ function createDemoProvider({ now = () => new Date() }: Dependencies = {}): Mail
     return { ...thread, messages: [current(first), ...rest.map(message => current(message))] }
   }
 
-  function currentThreads(accountId: string): Mail.Thread[] {
+  function currentThreads(accountId: string): ProviderThread[] {
     const demo = mailbox(accountId)
     return demo.threads.map(thread => withReadState(thread, demo))
   }
 
   /** The unread messages of the mailbox, newest first, received at or before `before` when given. */
-  function unreadMessages(accountId: string, { limit, before }: Mail.Listing): UnreadMessage[] {
+  function unreadMessages(accountId: string, { limit, before }: Listing): UnreadMessage[] {
     const until = before === undefined ? Number.POSITIVE_INFINITY : Date.parse(before)
     return currentThreads(accountId)
       .flatMap(thread =>
@@ -107,9 +118,9 @@ function createDemoProvider({ now = () => new Date() }: Dependencies = {}): Mail
       .slice(0, limit)
   }
 
-  function loadThreads(connection: Mail.Connection, threadIds: readonly string[]) {
+  function loadThreads(connection: Connection, threadIds: readonly string[]) {
     const byId = new Map(currentThreads(connection.account.id).map(thread => [thread.id, thread]))
-    const loaded: Mail.LoadedThreads = { threads: [], finished: [] }
+    const loaded: LoadedThreads = { threads: [], finished: [] }
     for (const id of threadIds) {
       const thread = byId.get(id)
       if (thread?.messages.some(message => message.unread)) {
@@ -122,7 +133,7 @@ function createDemoProvider({ now = () => new Date() }: Dependencies = {}): Mail
   }
 
   /** The owner's own messages in the example threads, as Sent Items would hold them. */
-  function listSent(connection: Mail.Connection, { limit }: { limit: number }) {
+  function listSent(connection: Connection, { limit }: { limit: number }) {
     const owner = connection.account.address
     const sent = currentThreads(connection.account.id)
       .flatMap(thread => thread.messages)
@@ -135,8 +146,8 @@ function createDemoProvider({ now = () => new Date() }: Dependencies = {}): Mail
 
   /** Adds the mailbox owner's sent message to the thread of the message it answers, as Sent Items would. */
   function appendSent(
-    connection: Mail.Connection,
-    { messageId, to, cc, body }: Mail.OutgoingReply,
+    connection: Connection,
+    { messageId, to, cc, body }: OutgoingReply,
   ): Promise<void> {
     const demo = mailbox(connection.account.id)
     const index = demo.threads.findIndex(thread =>
@@ -147,7 +158,7 @@ function createDemoProvider({ now = () => new Date() }: Dependencies = {}): Mail
       return Promise.reject(new MailError('unavailable', 'The demo mailbox has no such message'))
     }
     sentCount += 1
-    const message: Inbox.Message = {
+    const message: Message = {
       id: `${messageId}-sent-${sentCount}`,
       from: connection.account.address,
       replyTo: [],

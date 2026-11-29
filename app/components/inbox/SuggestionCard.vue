@@ -1,6 +1,8 @@
 <script setup lang="ts">
+import type { Suggestion } from '#shared/api/inbox'
+
 // Name what choosing the card does, so cards that resolve at once stand out from replies
-const TAG_LABELS: Record<Inbox.Suggestion['kind'], string> = {
+const TAG_LABELS: Record<Suggestion['kind'], string> = {
   reply: 'Reply',
   handled: 'Mark handled',
   task: 'Add to Todoist',
@@ -13,7 +15,7 @@ const {
   disabled = false,
   pending = false,
 } = defineProps<{
-  suggestion: Inbox.Suggestion
+  suggestion: Suggestion
   /** Position in the list (1 to 3), doubling as its keyboard shortcut. */
   position: number
   /** Shown as the chosen suggestion while replying; not interactive then. */

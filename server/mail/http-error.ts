@@ -1,3 +1,4 @@
+import type { ApiErrorReason } from '#shared/api/error'
 import type MailError from './mail-error'
 import httpStatus from '#shared/utils/http-status'
 
@@ -11,7 +12,7 @@ interface HttpErrorInput {
    * (`app/utils/is-consent-error.ts`), and a send that may have gone out from one
    * that surely did not (`app/utils/is-uncertain.ts`).
    */
-  data?: { reason: Inbox.ApiErrorReason }
+  data?: { reason: ApiErrorReason }
 }
 
 /**

@@ -1,3 +1,4 @@
+import type { Answers, Evaluation, Facts, Standing } from '#server/ranking/types'
 import { describe, expect, it } from 'vite-plus/test'
 import calendarTime from '#shared/utils/calendar-time'
 import rankingFakes from './ranking-fakes'
@@ -20,7 +21,7 @@ function daysAgo(days: number): string {
 }
 
 /** Facts that move nothing: in Cc, Focused, no marks, no time words. */
-const NEUTRAL: Ranking.Facts = {
+const NEUTRAL: Facts = {
   senderKey: 'sender',
   sameOrganisation: false,
   addressing: 'cc',
@@ -31,19 +32,19 @@ const NEUTRAL: Ranking.Facts = {
   automatedAddress: false,
   timeWords: 'none',
 }
-const ONCE: Ranking.Standing = { sent: 1, lastSentAt: daysAgo(LONG_AGO) }
-const OFTEN: Ranking.Standing = { sent: 12, lastSentAt: NOW.toISOString() }
+const ONCE: Standing = { sent: 1, lastSentAt: daysAgo(LONG_AGO) }
+const OFTEN: Standing = { sent: 12, lastSentAt: NOW.toISOString() }
 /** The score of the neutral facts from someone written to once: the base and 10. */
 const KNOWN = 50
 
 interface Case {
-  facts?: Partial<Ranking.Facts>
-  standing?: Ranking.Standing
-  answers?: Ranking.Answers
+  facts?: Partial<Facts>
+  standing?: Standing
+  answers?: Answers
   age?: number
 }
 
-function evaluate({ facts = {}, standing, answers, age = NEUTRAL_AGE }: Case): Ranking.Evaluation {
+function evaluate({ facts = {}, standing, answers, age = NEUTRAL_AGE }: Case): Evaluation {
   return scoring.evaluate({
     facts: { ...NEUTRAL, ...facts },
     correspondents: standing ? { [NEUTRAL.senderKey]: standing } : {},

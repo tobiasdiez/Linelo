@@ -1,6 +1,8 @@
+import type { Tier } from '#shared/api/inbox'
+
 /** What interleaving needs of a queue entry. */
 interface Weighed {
-  tier: Ranking.Tier
+  tier: Tier
   /** A long text or many recipients. */
   heavy: boolean
 }
@@ -14,7 +16,7 @@ const LOOK_AHEAD = 3
 function heavyRun<Item>(
   items: readonly Item[],
   index: number,
-  { tier, weigh }: { tier: Ranking.Tier; weigh: (item: Item) => Weighed },
+  { tier, weigh }: { tier: Tier; weigh: (item: Item) => Weighed },
 ): boolean {
   const before = items.slice(Math.max(index - MAX_HEAVY_IN_A_ROW, 0), index)
   return (

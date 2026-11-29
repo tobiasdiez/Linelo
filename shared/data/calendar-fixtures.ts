@@ -4,6 +4,7 @@
  * Times are UTC; the app shows them in the viewer's zone.
  */
 
+import type { CalendarEvent } from '../api/calendar'
 import calendarTime from '../utils/calendar-time'
 
 const { MILLISECONDS_PER_DAY, MILLISECONDS_PER_HOUR, MILLISECONDS_PER_MINUTE, DAYS_PER_WEEK } =
@@ -43,7 +44,7 @@ interface FixtureCalendar {
   id: string
   name: string
   isDefault: boolean
-  events: Calendar.Event[]
+  events: CalendarEvent[]
   series: FixtureSeries[]
 }
 
@@ -79,8 +80,8 @@ function clockAt(now: Date): Clock {
 }
 
 function event(
-  fields: Pick<Calendar.Event, 'id' | 'title' | 'start' | 'end'> & Partial<Calendar.Event>,
-): Calendar.Event {
+  fields: Pick<CalendarEvent, 'id' | 'title' | 'start' | 'end'> & Partial<CalendarEvent>,
+): CalendarEvent {
   return {
     iCalUId: `${fields.id}-ical`,
     allDay: false,

@@ -1,3 +1,4 @@
+import type { MeResponse } from '#shared/api/me'
 import stateKeys from '~/data/state-keys'
 
 const SIGN_IN = '/sign-in'
@@ -15,7 +16,7 @@ export default defineNuxtRouteMiddleware(async to => {
   const currentUser = useCurrentUser()
   const checked = useState(stateKeys.currentUserChecked, () => false)
   if (!currentUser.user.value && !checked.value) {
-    const me = await useRequestFetch()<Inbox.MeResponse>('/api/me').catch((error: unknown) => {
+    const me = await useRequestFetch()<MeResponse>('/api/me').catch((error: unknown) => {
       // Signed out for this navigation only: the next one asks again
       console.error('Loading the signed-in user failed', error)
       return undefined

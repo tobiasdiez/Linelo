@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test'
+import type { CalendarEvent } from '#shared/api/calendar'
 import calendarBuilders from '~/data/calendar-builders'
 import formatEventTime from '~/utils/format-event-time'
 
@@ -6,7 +7,7 @@ import formatEventTime from '~/utils/format-event-time'
 const TIME_ZONE = 'Europe/Berlin'
 const { event } = calendarBuilders
 
-function on(entry: Calendar.Event, day: string): [string, boolean] {
+function on(entry: CalendarEvent, day: string): [string, boolean] {
   return [
     formatEventTime.timeRange(entry, { timeZone: TIME_ZONE, day }),
     formatEventTime.continues(entry, { timeZone: TIME_ZONE, day }),

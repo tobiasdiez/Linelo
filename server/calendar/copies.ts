@@ -1,3 +1,12 @@
+import type {
+  CalendarAccount,
+  CalendarContext,
+  CalendarProvider,
+  CopyTarget,
+  DetailedEvent,
+  Series,
+  SourceReader,
+} from './types'
 import { and, eq, isNull, or } from 'drizzle-orm'
 import { calendarDecisions } from '../db/schema'
 import calendarTime from '#shared/utils/calendar-time'
@@ -15,10 +24,7 @@ import isGone from '#shared/utils/is-gone'
  * An id the source does not know, and the id of a single occurrence of a series
  * (decisions name the series), are `undefined`. One call.
  */
-async function lookUp(
-  reader: Calendar.SourceReader,
-  eventId: string,
-): Promise<Calendar.DetailedEvent | undefined> {
+async function lookUp(reader: SourceReader, eventId: string): Promise<DetailedEvent | undefined> {
   const [found] = await reader.getEvents([eventId])
   if (!found || isGone(found) || (!found.seriesMaster && found.seriesMasterId)) {
     return undefined
@@ -27,10 +33,7 @@ async function lookUp(
 }
 
 /** What a copy of the named event is made from, or `undefined` when the source does not have it. */
-async function readTarget(
-  reader: Calendar.SourceReader,
-  eventId: string,
-): Promise<Calendar.CopyTarget | undefined> {
+async function readTarget(reader: SourceReader, eventId: string): Promise<CopyTarget | undefined> {
   const found = await lookUp(reader, eventId)
   if (!found?.seriesMaster) {
     return found && { kind: 'single', event: found }
@@ -40,7 +43,7 @@ async function readTarget(
 }
 
 /** The source's version the copy is made from, and when a single event ends (series run on). */
-function sourceFields(target: Calendar.CopyTarget): {
+function sourceFields(target: CopyTarget): {
   sourceVersion: string | null
   sourceEnd: Date | null
 } {
@@ -55,10 +58,10 @@ function sourceFields(target: Calendar.CopyTarget): {
 
 /** Makes the copy in the main calendar. The row's id is the `transactionId`: a retry makes no second copy. */
 function createCopy(
-  main: Calendar.Account,
-  target: Calendar.CopyTarget,
+  main: CalendarAccount,
+  target: CopyTarget,
   rowId: string,
-): ReturnType<Calendar.Provider['createEvent']> {
+): ReturnType<CalendarProvider['createEvent']> {
   const content = target.kind === 'single' ? target.event.content : target.series.content
   return main.provider.createEvent(main.connection, content, rowId)
 }
@@ -69,8 +72,8 @@ function createCopy(
  * the meantime; the caller deletes the copy then.
  */
 async function recordCopy(
-  db: Calendar.Context['db'],
-  { rowId, target }: { rowId: string; target: Calendar.CopyTarget },
+  db: CalendarContext['db'],
+  { rowId, target }: { rowId: string; target: CopyTarget },
   copy: { id: string; version: string | null },
 ): Promise<boolean> {
   const withoutOtherCopy = or(
@@ -101,9 +104,9 @@ async function removeCancelledDates(
     copyId,
     series,
   }: {
-    main: Calendar.Account
+    main: CalendarAccount
     copyId: string
-    series: Pick<Calendar.Series, 'cancelledDates' | 'recurrenceTimeZone'>
+    series: Pick<Series, 'cancelledDates' | 'recurrenceTimeZone'>
   },
   { from, to, limit = Number.POSITIVE_INFINITY }: { from: Date; to: Date; limit?: number },
 ): Promise<number> {

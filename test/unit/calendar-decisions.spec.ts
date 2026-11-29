@@ -1,5 +1,6 @@
 import * as schema from '#server/db/schema'
 import { describe, expect, it } from 'vite-plus/test'
+import type { DecisionVerb } from '#shared/api/calendar'
 import MailError from '#server/mail/mail-error'
 import calendarFakes from './calendar-fakes'
 import decisions from '#server/calendar/decisions'
@@ -13,7 +14,7 @@ async function setupWithSource() {
   const setup = await calendarFakes.setup()
   const sourceId = await setup.addSource('calendar-robotics', { name: 'Robotics Club' })
   const robotics = setup.fake.calendar('calendar-robotics')
-  function decide(eventId: string, decision: Calendar.DecisionVerb = 'accept') {
+  function decide(eventId: string, decision: DecisionVerb = 'accept') {
     return decisions.decide(setup.dependencies(NOW), setup.userId, { sourceId, eventId, decision })
   }
   return { ...setup, sourceId, robotics, decide }

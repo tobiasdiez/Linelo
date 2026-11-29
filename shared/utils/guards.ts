@@ -1,7 +1,13 @@
+import type { Participant } from '../api/inbox'
 import emailAddress from './email-address'
 import isNonEmptyString from './is-non-empty-string'
 import isRecord from './is-record'
 import participants from './participants'
+
+/** A request body as the server validated it: the request, or the first field that does not fit. */
+export type Validated<Request> =
+  | { value: Request; field?: undefined }
+  | { value?: undefined; field: string }
 
 /** Whether a value has the expected shape. */
 type Guard<Value> = (value: unknown) => value is Value
@@ -69,12 +75,12 @@ function fits<Request>(value: unknown, shape: Shape<Request>): value is Request 
 }
 
 /** A name and an address mail can be sent to; nothing else. */
-const participantShape: Shape<Inbox.Participant> = {
+const participantShape: Shape<Participant> = {
   name: text(participants.maxNameLength),
   email: emailAddress.isPlausible,
 }
 
-function participant(value: unknown): value is Inbox.Participant {
+function participant(value: unknown): value is Participant {
   return fits(value, participantShape)
 }
 
@@ -82,7 +88,7 @@ function participant(value: unknown): value is Inbox.Participant {
  * Checks a request body against its shape: an object with exactly these fields,
  * each passing its guard. The first field that does not fit is reported by name.
  */
-function validate<Request>(value: unknown, shape: Shape<Request>): Inbox.Validated<Request> {
+function validate<Request>(value: unknown, shape: Shape<Request>): Validated<Request> {
   const misfit: { field?: string } = {}
   // One pass that narrows `value` and remembers what did not fit
   function fitsShape(candidate: unknown): candidate is Request {

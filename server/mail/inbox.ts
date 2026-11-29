@@ -1,3 +1,7 @@
+import type { InboxSyncRequest } from '#shared/api/inbox'
+import type { MailAccount } from '#shared/api/me'
+import type { Mailbox } from './types'
+import type { Validated } from '#shared/utils/guards'
 import guards from '#shared/utils/guards'
 
 /** The most threads one request may ask for, about five Graph batch rounds. */
@@ -15,12 +19,12 @@ function parseStart(value: unknown): boolean {
 }
 
 /** Validates the body of `POST /api/inbox/sync`. */
-function validateSync(body: unknown): Inbox.Validated<Inbox.SyncRequest> {
-  return guards.validate<Inbox.SyncRequest>(body, { start: guards.boolean })
+function validateSync(body: unknown): Validated<InboxSyncRequest> {
+  return guards.validate<InboxSyncRequest>(body, { start: guards.boolean })
 }
 
 /** The user's mail accounts as the app sees them. */
-function accountsOf(mailboxes: readonly Mail.Mailbox[]): Inbox.MailAccount[] {
+function accountsOf(mailboxes: readonly Mailbox[]): MailAccount[] {
   return mailboxes.map(({ providerId, connection }) => ({
     id: connection.account.id,
     provider: providerId,

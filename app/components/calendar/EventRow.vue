@@ -1,8 +1,9 @@
 <script setup lang="ts">
+import type { WeekEvent } from '#shared/api/calendar'
 import formatEventTime from '~/utils/format-event-time'
 
 const { event, day, timeZone } = defineProps<{
-  event: Calendar.CalendarEvent
+  event: WeekEvent
   /** The day the row is shown on: an event over several days has a row on each. */
   day: string
   timeZone: string
