@@ -7,9 +7,9 @@ import type {
   SeriesWithContent,
   SourceReader,
 } from '../types'
-import type { Connection } from '../../mail/types'
+import type { Connection } from '../../accounts/types'
 import type { Gone } from '#shared/utils/is-gone'
-import MailError from '../../mail/mail-error'
+import ProviderError from '../../accounts/provider-error'
 import calendarTime from '#shared/utils/calendar-time'
 import createCalendarFixtures from '#shared/data/calendar-fixtures'
 import isRecord from '#shared/utils/is-record'
@@ -231,7 +231,7 @@ function createDemoCalendarProvider({
   function calendar(calendarId: string): FixtureCalendar {
     const found = calendars().find(entry => entry.id === calendarId)
     if (!found) {
-      throw new MailError('unavailable', `The demo has no calendar ${calendarId}`)
+      throw new ProviderError('unavailable', `The demo has no calendar ${calendarId}`)
     }
     return found
   }
@@ -354,7 +354,7 @@ function createDemoCalendarProvider({
       }
       const copy = demo.copies.get(id)
       if (!copy) {
-        throw new MailError('unavailable', `The demo lost the copy ${id}`)
+        throw new ProviderError('unavailable', `The demo lost the copy ${id}`)
       }
       // Like Graph: the copy of a single event comes back readable, a series in its own zone does not
       return {
@@ -366,7 +366,7 @@ function createDemoCalendarProvider({
     async updateEvent(connection, eventId, content) {
       const copy = account(connection).copies.get(eventId)
       if (!copy) {
-        throw new MailError('unavailable', `The demo has no event ${eventId}`)
+        throw new ProviderError('unavailable', `The demo has no event ${eventId}`)
       }
       copy.content = { ...copy.content, ...content }
       copy.version += 1

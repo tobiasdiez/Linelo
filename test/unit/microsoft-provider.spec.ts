@@ -1,7 +1,7 @@
 import type { OutgoingForward, OutgoingReply } from '#server/mail/types'
 import { describe, expect, it, onTestFinished, vi } from 'vite-plus/test'
-import MailError from '#server/mail/mail-error'
 import type { Participant } from '#shared/api/inbox'
+import ProviderError from '#server/accounts/provider-error'
 import calendarTime from '#shared/utils/calendar-time'
 import conversations from './fixtures/graph-conversations.json'
 import createMicrosoftProvider from '#server/mail/providers/microsoft'
@@ -1279,7 +1279,7 @@ describe('microsoft graph provider: errors', () => {
 
     const failure = createMicrosoftProvider({ fetch }).listUnreadIds(connection(), { limit: 4 })
 
-    await expect(failure).rejects.toBeInstanceOf(MailError)
+    await expect(failure).rejects.toBeInstanceOf(ProviderError)
     await expect(failure).rejects.toMatchObject({ kind: 'unavailable' })
   })
 
@@ -1287,7 +1287,7 @@ describe('microsoft graph provider: errors', () => {
     expect.hasAssertions()
     const graph = fakeGraph()
     const mailbox = connection()
-    mailbox.accessToken.mockRejectedValue(new MailError('reconnect', 'grant revoked'))
+    mailbox.accessToken.mockRejectedValue(new ProviderError('reconnect', 'grant revoked'))
 
     await expect(
       createMicrosoftProvider({ fetch: graph.fetch }).loadThreads(mailbox, [VENDOR]),

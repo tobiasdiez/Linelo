@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vite-plus/test'
 import type { ApiServices } from '#server/utils/define-api-handler'
-import MailError from '#server/mail/mail-error'
+import ProviderError from '#server/accounts/provider-error'
 import type { ReplyRequest } from '#shared/api/inbox'
 import apiServer from '../api-server'
 import forward from '#server/api/mail/forward.post'
@@ -150,7 +150,7 @@ describe('mail api', () => {
     const { send, post, mailboxesOf, replying } = await setupMail()
 
     const unknown = await post('/api/mail/reply', { ...replying, accountId: 'someone-else' })
-    mailboxesOf.mockRejectedValueOnce(new MailError('reconnect', 'Refused'))
+    mailboxesOf.mockRejectedValueOnce(new ProviderError('reconnect', 'Refused'))
     const refused = await send('/api/inbox')
 
     expect([errorOf(unknown), errorOf(refused)]).toStrictEqual([

@@ -1,7 +1,7 @@
 /** The server's calendar layer. Everything provider-specific lives behind `CalendarProvider` and `SourceReader`. */
 
 import type { CalendarEvent, TimeRange } from '#shared/api/calendar'
-import type { Connection } from '../mail/types'
+import type { ConnectedAccount, Connection } from '../accounts/types'
 import type { Gone } from '#shared/utils/is-gone'
 import type createDatabase from '../db/client'
 
@@ -105,11 +105,7 @@ export interface CalendarProvider {
 }
 
 /** A connected account with a calendar adapter. */
-export interface CalendarAccount {
-  providerId: string
-  provider: CalendarProvider
-  connection: Connection
-}
+export type CalendarAccount = ConnectedAccount<CalendarProvider>
 
 /**
  * What a calendar module answers a route: a result with its body, or a refusal with a

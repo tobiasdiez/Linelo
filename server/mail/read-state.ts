@@ -1,8 +1,8 @@
 import type { Mailbox } from './types'
 import type { ReadStateRequest } from '#shared/api/inbox'
 import type { Validated } from '#shared/utils/guards'
+import accountLookup from '../accounts/account-lookup'
 import guards from '#shared/utils/guards'
-import mailboxLookup from './mailbox-lookup'
 
 /** Validates the body of `POST /api/mail/read`. */
 function validate(body: unknown): Validated<ReadStateRequest> {
@@ -13,12 +13,12 @@ function validate(body: unknown): Validated<ReadStateRequest> {
   })
 }
 
-/** Marks the messages read or unread in the mailbox they live in (see `mailboxLookup.findMailbox`). */
+/** Marks the messages read or unread in the mailbox they live in (see `accountLookup.findAccount`). */
 async function apply(
   mailboxes: readonly Mailbox[],
   { accountId, messageIds, read }: ReadStateRequest,
 ): Promise<void> {
-  const { provider, connection } = mailboxLookup.findMailbox(mailboxes, accountId)
+  const { provider, connection } = accountLookup.findAccount(mailboxes, accountId)
   await provider.setRead(connection, messageIds, read)
 }
 

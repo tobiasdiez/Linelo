@@ -8,8 +8,8 @@ import type {
   GraphCollection,
   GraphRefusal,
 } from '../../microsoft/types'
+import type { Connection, ProviderErrorKind } from '../../accounts/types'
 import type {
-  Connection,
   Envelope,
   ListedMessage,
   Listing,
@@ -17,17 +17,16 @@ import type {
   MailProvider,
   OutgoingForward,
   OutgoingReply,
-  ProviderErrorKind,
   SentEnvelope,
 } from '../types'
-import MailError from '../mail-error'
 import type { Participant } from '#shared/api/inbox'
+import ProviderError from '../../accounts/provider-error'
 import commentHtml from './comment-html'
 import graphClient from '../../microsoft/graph-client'
 import httpStatus from '#shared/utils/http-status'
 import microsoftFolders from './microsoft-folders'
 import microsoftMessages from './microsoft-messages'
-import providerAuth from '../provider-auth'
+import providerAuth from '../../accounts/provider-auth'
 import uniqueById from '#shared/utils/unique-by-id'
 
 /*
@@ -249,7 +248,7 @@ function toThreads(
   }
   // Never report an empty inbox when it just did not load
   if (failures > 0 && failures === conversationIds.length) {
-    throw new MailError('unavailable', 'No conversation could be loaded from Microsoft Graph')
+    throw new ProviderError('unavailable', 'No conversation could be loaded from Microsoft Graph')
   }
   return loaded
 }
@@ -274,7 +273,7 @@ function sendFailure(status: number, code: string | undefined): ProviderErrorKin
 
 /** The error for a refused send: what it means, with what Graph said for the server log. */
 function sendRefused(status: number, refusal: GraphRefusal): Error {
-  return new MailError(
+  return new ProviderError(
     sendFailure(status, refusal.code),
     `Microsoft Graph refused a send with ${said(status, refusal)}`,
   )

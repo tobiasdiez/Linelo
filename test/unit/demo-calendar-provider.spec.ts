@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test'
 import type { CalendarEvent } from '#shared/api/calendar'
-import type { Connection } from '#server/mail/types'
+import type { Connection } from '#server/accounts/types'
 import type { EventContent } from '#server/calendar/types'
 import createDemoCalendarProvider from '#server/calendar/providers/demo'
 

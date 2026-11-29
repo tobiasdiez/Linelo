@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from 'vite-plus/test'
 import type { GraphRefusal } from '#server/microsoft/types'
-import MailError from '#server/mail/mail-error'
+import ProviderError from '#server/accounts/provider-error'
 import fakeGraphs from './fake-graph'
 import graphClient from '#server/microsoft/graph-client'
 import httpStatus from '#shared/utils/http-status'
-import providerAuth from '#server/mail/provider-auth'
+import providerAuth from '#server/accounts/provider-auth'
 
 const GRAPH = fakeGraphs.url
 const BATCH_LIMIT = 20
@@ -102,7 +102,7 @@ describe('graph client', () => {
     )
     const graph = graphClient.create({ fetch })
     const failure = vi.fn<(status: number, refusal: GraphRefusal) => Error>(
-      status => new MailError('consent', `Refused (${status})`),
+      status => new ProviderError('consent', `Refused (${status})`),
     )
 
     await expect(graph.request(caller, '/me/calendars', { failure })).rejects.toMatchObject({
@@ -144,7 +144,7 @@ describe('graph client', () => {
 
     const failure = graphClient.create({ fetch, timeoutMs: 5 }).request(caller, '/me')
 
-    await expect(failure).rejects.toBeInstanceOf(MailError)
+    await expect(failure).rejects.toBeInstanceOf(ProviderError)
     await expect(failure).rejects.toMatchObject({ kind: 'unavailable' })
   })
 

@@ -11,7 +11,7 @@ import type {
 } from '#server/calendar/types'
 import type { CalendarEvent } from '#shared/api/calendar'
 import type { Gone } from '#shared/utils/is-gone'
-import MailError from '#server/mail/mail-error'
+import ProviderError from '#server/accounts/provider-error'
 import calendarTime from '#shared/utils/calendar-time'
 import mailFakes from './mail-fakes'
 import testDatabase from './test-database'
@@ -219,7 +219,7 @@ function fakeProvider() {
     updateEvent: vi.fn<CalendarProvider['updateEvent']>(async (_connection, eventId, content) => {
       const copy = copies.get(eventId)
       if (!copy) {
-        throw new MailError('unavailable', 'No such copy')
+        throw new ProviderError('unavailable', 'No such copy')
       }
       copy.content = { ...copy.content, ...content }
       copy.version += 1

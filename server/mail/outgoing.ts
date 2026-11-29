@@ -1,8 +1,8 @@
 import type { ForwardRequest, ReplyRequest } from '#shared/api/inbox'
 import type { Mailbox } from './types'
 import type { Validated } from '#shared/utils/guards'
+import accountLookup from '../accounts/account-lookup'
 import guards from '#shared/utils/guards'
-import mailboxLookup from './mailbox-lookup'
 
 /** Far more than anyone types into the composer; keeps a single request bounded. */
 const MAX_TEXT_LENGTH = 100_000
@@ -64,14 +64,14 @@ async function markAsReadQuietly(
 
 /**
  * Sends the reply from the mailbox of the account, then marks the thread's unread
- * messages as read. Rejects with a `MailError` when the reply was not (or not
+ * messages as read. Rejects with a `ProviderError` when the reply was not (or not
  * surely) sent, or the account is not one of the user's mailboxes.
  */
 async function reply(
   mailboxes: readonly Mailbox[],
   { accountId, markAsRead, ...outgoingReply }: ReplyRequest,
 ): Promise<void> {
-  const mailbox = mailboxLookup.findMailbox(mailboxes, accountId)
+  const mailbox = accountLookup.findAccount(mailboxes, accountId)
   await mailbox.provider.reply(mailbox.connection, outgoingReply)
   await markAsReadQuietly(mailbox, markAsRead)
 }
@@ -81,7 +81,7 @@ async function forward(
   mailboxes: readonly Mailbox[],
   { accountId, markAsRead, ...outgoingForward }: ForwardRequest,
 ): Promise<void> {
-  const mailbox = mailboxLookup.findMailbox(mailboxes, accountId)
+  const mailbox = accountLookup.findAccount(mailboxes, accountId)
   await mailbox.provider.forward(mailbox.connection, outgoingForward)
   await markAsReadQuietly(mailbox, markAsRead)
 }

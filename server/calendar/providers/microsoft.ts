@@ -11,16 +11,16 @@ import type {
   Calendar as GraphCalendar,
   Event as GraphEvent,
 } from '@microsoft/microsoft-graph-types'
-import type { Connection } from '../../mail/types'
+import type { Connection } from '../../accounts/types'
 import type { Gone } from '#shared/utils/is-gone'
-import MailError from '../../mail/mail-error'
+import ProviderError from '../../accounts/provider-error'
 import calendarTime from '#shared/utils/calendar-time'
 import graphClient from '../../microsoft/graph-client'
 import httpStatus from '#shared/utils/http-status'
 import isGone from '#shared/utils/is-gone'
 import isRecord from '#shared/utils/is-record'
 import microsoftEvents from './microsoft-events'
-import providerAuth from '../../mail/provider-auth'
+import providerAuth from '../../accounts/provider-auth'
 
 /*
  * Microsoft Graph adapter for calendars, on the Graph client shared with the mail adapter.
@@ -88,8 +88,8 @@ function isGraphCalendar(value: unknown): value is GraphCalendar {
 /** The error for a failed call: a 403 means the account did not grant calendar access (or lost it). */
 function failure(status: number | undefined, what: string): Error {
   return status === httpStatus.forbidden
-    ? new MailError('consent', `Microsoft Graph refused to ${what} (403)`)
-    : new MailError('unavailable', `Microsoft Graph could not ${what} (${status})`)
+    ? new ProviderError('consent', `Microsoft Graph refused to ${what} (403)`)
+    : new ProviderError('unavailable', `Microsoft Graph could not ${what} (${status})`)
 }
 
 /** Throws for a failed response inside a batch: 401 to refresh the token, 403 as consent, else unavailable. */
@@ -401,7 +401,7 @@ function createMicrosoftCalendarProvider(dependencies: Dependencies): CalendarPr
       }),
     )
     if (!microsoftEvents.isGraphEvent(body) || !body.id) {
-      throw new MailError('unavailable', 'Microsoft Graph created an event without an id')
+      throw new ProviderError('unavailable', 'Microsoft Graph created an event without an id')
     }
     // Graph answers the new event in the zones it was given: UTC for single events
     const event = microsoftEvents.parseEvent(body)

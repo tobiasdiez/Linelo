@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test'
-import MailError from '#server/mail/mail-error'
-import httpErrorOf from '#server/mail/http-error'
+import ProviderError from '#server/accounts/provider-error'
+import httpErrorOf from '#server/accounts/http-error'
 import isConsentError from '~/utils/is-consent-error'
 import isUncertain from '~/utils/is-uncertain'
 import signInReason from '~/utils/sign-in-reason'
@@ -26,7 +26,7 @@ function readByApp(error: unknown) {
 
 describe('provider errors over HTTP', () => {
   it('asks the user to sign in again when the mailbox access is gone', () => {
-    const error = httpErrorOf(new MailError('reconnect', 'grant revoked'))
+    const error = httpErrorOf(new ProviderError('reconnect', 'grant revoked'))
 
     expect(error).toStrictEqual({
       statusCode: 401,
@@ -41,7 +41,7 @@ describe('provider errors over HTTP', () => {
   })
 
   it('reports an unavailable provider as 503, which keeps the user where they are', () => {
-    const error = httpErrorOf(new MailError('unavailable', 'Graph is down'))
+    const error = httpErrorOf(new ProviderError('unavailable', 'Graph is down'))
 
     expect(error).toStrictEqual({ statusCode: 503, statusMessage: 'Provider unavailable' })
     expect(readByApp(asReceived(error))).toStrictEqual({
@@ -52,7 +52,7 @@ describe('provider errors over HTTP', () => {
   })
 
   it('reports a missing permission as 403, so the page can ask for it', () => {
-    const error = httpErrorOf(new MailError('consent', 'Calendars.ReadWrite missing'))
+    const error = httpErrorOf(new ProviderError('consent', 'Calendars.ReadWrite missing'))
 
     expect(error).toStrictEqual({
       statusCode: 403,
@@ -67,7 +67,7 @@ describe('provider errors over HTTP', () => {
   })
 
   it('reports a send the mailbox did not confirm as 504, so the app warns before sending again', () => {
-    const error = httpErrorOf(new MailError('uncertain', 'Graph timed out'))
+    const error = httpErrorOf(new ProviderError('uncertain', 'Graph timed out'))
 
     expect(error).toStrictEqual({
       statusCode: 504,
@@ -82,7 +82,7 @@ describe('provider errors over HTTP', () => {
   })
 
   it('reports an account that is not one of the user’s mailboxes as 404', () => {
-    expect(httpErrorOf(new MailError('unknownAccount', 'not hers'))).toStrictEqual({
+    expect(httpErrorOf(new ProviderError('unknownAccount', 'not hers'))).toStrictEqual({
       statusCode: 404,
       statusMessage: 'No such mail account',
     })

@@ -10,11 +10,11 @@ import type {
   GraphRequestInit,
   Reading,
 } from './types'
-import MailError from '../mail/mail-error'
+import ProviderError from '../accounts/provider-error'
 import chunks from '#shared/utils/chunks'
 import httpStatus from '#shared/utils/http-status'
 import isRecord from '#shared/utils/is-record'
-import providerAuth from '../mail/provider-auth'
+import providerAuth from '../accounts/provider-auth'
 
 /*
  * Plain `fetch` against Microsoft Graph v1.0, shared by the mail and calendar adapters.
@@ -43,7 +43,7 @@ function query(parameters: Record<string, string>): string {
 
 function parseBatchResponses(body: unknown): BatchResponse[] {
   if (!isRecord(body) || !Array.isArray(body.responses)) {
-    throw new MailError('unavailable', 'Microsoft Graph sent an unexpected batch response')
+    throw new ProviderError('unavailable', 'Microsoft Graph sent an unexpected batch response')
   }
   return body.responses.flatMap(entry =>
     isRecord(entry) && typeof entry.id === 'string' && typeof entry.status === 'number'
@@ -95,11 +95,14 @@ function assertAuthorized(response: BatchResponse | undefined): void {
 function assertSucceeded(response: BatchResponse | undefined, what: string): BatchResponse {
   assertAuthorized(response)
   if (!response) {
-    throw new MailError('unavailable', `Microsoft Graph could not ${what} (no answer in the batch)`)
+    throw new ProviderError(
+      'unavailable',
+      `Microsoft Graph could not ${what} (no answer in the batch)`,
+    )
   }
   if (!httpStatus.isSuccess(response.status)) {
     const refusal = refusalOf({ ...response, requestId: undefined })
-    throw new MailError(
+    throw new ProviderError(
       'unavailable',
       `Microsoft Graph could not ${what}: ${said(response.status, refusal)}`,
     )
@@ -110,7 +113,10 @@ function assertSucceeded(response: BatchResponse | undefined, what: string): Bat
 /** The body of a collection page; never an empty list for an answer that is not one. */
 function assertList(body: unknown, what: string): unknown {
   if (!isRecord(body) || !Array.isArray(body.value)) {
-    throw new MailError('unavailable', `Microsoft Graph listed ${what} without a \`value\` list`)
+    throw new ProviderError(
+      'unavailable',
+      `Microsoft Graph listed ${what} without a \`value\` list`,
+    )
   }
   return body
 }
@@ -155,7 +161,7 @@ function createGraphClient({ fetch, timeoutMs = DEFAULT_TIMEOUT_MS }: Dependenci
     }).catch((error: unknown) => {
       // No answer, or none in time
       const kind = init.sendsMail ? 'uncertain' : 'unavailable'
-      throw new MailError(kind, 'Microsoft Graph did not answer', { cause: error })
+      throw new ProviderError(kind, 'Microsoft Graph did not answer', { cause: error })
     })
     const { status, ok } = response
     const requestId = response.headers.get('request-id') ?? undefined
@@ -171,7 +177,7 @@ function createGraphClient({ fetch, timeoutMs = DEFAULT_TIMEOUT_MS }: Dependenci
       return { status, body: parseBody(await response.text()), requestId }
     } catch (error) {
       // Not JSON, or the body stalled until the timeout
-      throw new MailError('unavailable', `Microsoft Graph answered ${status} without JSON`, {
+      throw new ProviderError('unavailable', `Microsoft Graph answered ${status} without JSON`, {
         cause: error,
       })
     }
@@ -202,7 +208,7 @@ function createGraphClient({ fetch, timeoutMs = DEFAULT_TIMEOUT_MS }: Dependenci
     const refusal = refusalOf(answer)
     throw (
       init.failure?.(status, refusal) ??
-      new MailError('unavailable', `Microsoft Graph answered ${said(status, refusal)}`)
+      new ProviderError('unavailable', `Microsoft Graph answered ${said(status, refusal)}`)
     )
   }
 

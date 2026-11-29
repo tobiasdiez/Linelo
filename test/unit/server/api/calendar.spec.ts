@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vite-plus/test'
 import type { CalendarContext } from '#server/calendar/types'
-import MailError from '#server/mail/mail-error'
+import ProviderError from '#server/accounts/provider-error'
 import addSource from '#server/api/calendars/sources.post'
 import apiServer from '../api-server'
 import calendarFakes from '../../calendar-fakes'
@@ -205,11 +205,11 @@ describe('calendar api', () => {
     expect.hasAssertions()
     const { send, fake, calendarOf } = await setupApi()
 
-    calendarOf.mockRejectedValueOnce(new MailError('consent', 'No account has a calendar'))
+    calendarOf.mockRejectedValueOnce(new ProviderError('consent', 'No account has a calendar'))
     const consent = await send(`/api/calendar/week${WEEK}`)
-    fake.provider.listMainEvents.mockRejectedValueOnce(new MailError('reconnect', 'Refused'))
+    fake.provider.listMainEvents.mockRejectedValueOnce(new ProviderError('reconnect', 'Refused'))
     const reconnect = await send(`/api/calendar/week${WEEK}`)
-    fake.provider.listCalendars.mockRejectedValueOnce(new MailError('unavailable', 'Down'))
+    fake.provider.listCalendars.mockRejectedValueOnce(new ProviderError('unavailable', 'Down'))
     const unavailable = await send('/api/calendars')
 
     expect([consent, reconnect, unavailable].map(answer => errorOf(answer))).toStrictEqual([

@@ -1,9 +1,9 @@
 import type { ApiRequest, ApiServices } from '#server/utils/define-api-handler'
 import defineApiHandler, { described } from '#server/utils/define-api-handler'
 import { describe, expect, it, vi } from 'vite-plus/test'
-import MailError from '#server/mail/mail-error'
-import type { MailErrorKind } from '#server/mail/types'
+import type { AccountErrorKind } from '#server/accounts/types'
 import type { Outcome } from '#server/calendar/types'
+import ProviderError from '#server/accounts/provider-error'
 import apiServer from '../api-server'
 import guards from '#shared/utils/guards'
 import httpStatus from '#shared/utils/http-status'
@@ -176,7 +176,7 @@ describe('api handlers', () => {
     expect(errorOf(await send('/answer'))).toStrictEqual({ status, statusMessage: 'Not like this' })
   })
 
-  it.each<[MailErrorKind, ReturnType<typeof errorOf>]>([
+  it.each<[AccountErrorKind, ReturnType<typeof errorOf>]>([
     ['reconnect', { status: 401, statusMessage: 'Sign in again', data: { reason: 'reconnect' } }],
     ['consent', { status: 403, statusMessage: 'Permission missing', data: { reason: 'consent' } }],
     ['unknownAccount', { status: 404, statusMessage: 'No such mail account' }],
@@ -188,7 +188,7 @@ describe('api handlers', () => {
   ])('answers a failed provider call (%s) as the app reads it', async (kind, expected) => {
     expect.hasAssertions()
     vi.spyOn(console, 'error').mockReturnValue()
-    const send = answering(() => Promise.reject(new MailError(kind, 'Failed')))
+    const send = answering(() => Promise.reject(new ProviderError(kind, 'Failed')))
 
     expect(errorOf(await send('/answer'))).toStrictEqual(expected)
   })

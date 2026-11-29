@@ -1,11 +1,11 @@
 import * as schema from '#server/db/schema'
 import { describe, expect, it, vi } from 'vite-plus/test'
-import type { TokenSource } from '#server/mail/types'
-import calendarFakes from './calendar-fakes'
-import connections from '#server/mail/connections'
+import type { TokenSource } from '#server/accounts/types'
+import calendarFakes from '../../calendar-fakes'
+import connections from '#server/accounts/connections'
 import createMicrosoftProvider from '#server/mail/providers/microsoft'
-import mailFakes from './mail-fakes'
-import testDatabase from './test-database'
+import mailFakes from '../../mail-fakes'
+import testDatabase from '../../test-database'
 
 type Account = typeof schema.accounts.$inferInsert
 
@@ -42,7 +42,7 @@ async function setup(accountsOf: (userId: string) => Account[]) {
   return { dependencies, userId: mara.id, tokens }
 }
 
-describe('mail connections', () => {
+describe('connected accounts', () => {
   it('needs permission to send mail for a Microsoft account to be a mailbox', async () => {
     expect.hasAssertions()
     const { dependencies, userId } = await setup(id => [
