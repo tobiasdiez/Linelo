@@ -2,10 +2,8 @@ import type {
   Attachment,
   ItemBody,
   Message,
-  NullableOption,
   Recipient,
-} from '@microsoft/microsoft-graph-types'
-import isRecord from '#shared/utils/is-record'
+} from '@microsoft/msgraph-sdk/models/index.js'
 
 /** A Graph message, parsed into what the inbox needs plus what filtering and sorting need. */
 interface GraphMessage {
@@ -23,23 +21,18 @@ const UNKNOWN_SENDER: Inbox.Participant = { name: 'Unknown sender', email: '' }
 const LIST_UNSUBSCRIBE = 'String 0x1045'
 const REPLY_PREFIXES = /^(?:\s*(?:re|fw|fwd|aw|wg)\s*:)+\s*/i
 
-/**
- * Graph's own shape for a message. Every property of the type is optional, as
- * Graph only sends what `$select` asked for, so an object is all there is to check.
- */
-function isMessage(value: unknown): value is Message {
-  return isRecord(value)
+/** A time of the SDK's model as ISO 8601, or `undefined`. */
+function isoOf(date: Date | null | undefined): string | undefined {
+  return date ? date.toISOString() : undefined
 }
 
-function participant(
-  recipient: NullableOption<Recipient> | undefined,
-): Inbox.Participant | undefined {
+function participant(recipient: Recipient | null | undefined): Inbox.Participant | undefined {
   const email = recipient?.emailAddress?.address ?? ''
   const name = recipient?.emailAddress?.name ?? ''
   return email || name ? { name: name || email, email } : undefined
 }
 
-function participants(recipients: NullableOption<Recipient[]> | undefined): Inbox.Participant[] {
+function participants(recipients: Recipient[] | null | undefined): Inbox.Participant[] {
   return (recipients ?? []).map(entry => participant(entry)).filter(entry => entry !== undefined)
 }
 
@@ -70,14 +63,14 @@ function htmlToText(html: string): string {
 }
 
 /** An `itemBody` as plain text with `\n` line breaks. */
-function plainText(body: NullableOption<ItemBody> | undefined): string {
+function plainText(body: ItemBody | null | undefined): string {
   const content = body?.content ?? ''
   const plain = body?.contentType === 'html' ? htmlToText(content) : content
   return plain.replaceAll('\r\n', '\n').trim()
 }
 
 /** File attachments only: inline images are part of the body. */
-function attachments(list: NullableOption<Attachment[]> | undefined): Inbox.Attachment[] {
+function attachments(list: Attachment[] | null | undefined): Inbox.Attachment[] {
   return (list ?? []).flatMap(({ id, name, size, isInline }) =>
     id && name && !isInline ? [{ id, name, sizeBytes: size ?? 0 }] : [],
   )
@@ -93,10 +86,11 @@ function ownText(value: Message): string {
   return plainText(value.uniqueBody) || plainText(value.body)
 }
 
-/** Parses one message of a Graph response, or `undefined` when it lacks what the inbox needs. */
+/** Parses one message of a conversation, or `undefined` when it lacks what the inbox needs. */
 function parse(value: Message): GraphMessage | undefined {
   const { id, conversationId } = value
-  const receivedAt = value.receivedDateTime ?? value.sentDateTime
+  const sentAt = isoOf(value.sentDateTime)
+  const receivedAt = isoOf(value.receivedDateTime) ?? sentAt
   if (!id || !conversationId || !receivedAt) {
     return undefined
   }
@@ -106,7 +100,7 @@ function parse(value: Message): GraphMessage | undefined {
     replyTo: participants(value.replyTo),
     to: participants(value.toRecipients),
     cc: participants(value.ccRecipients),
-    sentAt: value.sentDateTime ?? receivedAt,
+    sentAt: sentAt ?? receivedAt,
     body: ownText(value),
     attachments: attachments(value.attachments),
     unread: value.isRead === false,
@@ -121,18 +115,9 @@ function parse(value: Message): GraphMessage | undefined {
   }
 }
 
-/** The entries of a Graph collection response (`{ value: [...] }`) that are objects, which every message is. */
-function entries(body: unknown): Message[] {
-  return isRecord(body) && Array.isArray(body.value)
-    ? body.value.filter(entry => isMessage(entry))
-    : []
-}
-
-/** The messages in a Graph collection response. */
-function parseList(body: unknown): GraphMessage[] {
-  return entries(body)
-    .map(entry => parse(entry))
-    .filter(entry => entry !== undefined)
+/** The messages of a conversation that have what the inbox needs. */
+function parseList(messages: readonly Message[]): GraphMessage[] {
+  return messages.map(entry => parse(entry)).filter(entry => entry !== undefined)
 }
 
 /** A message's id, conversation and time, or `undefined` when one is missing. */
@@ -141,16 +126,10 @@ function listedOf({
   conversationId,
   receivedDateTime,
 }: Message): Mail.ListedMessage | undefined {
-  return id && conversationId && receivedDateTime
-    ? { id, threadId: conversationId, receivedAt: receivedDateTime }
+  const receivedAt = isoOf(receivedDateTime)
+  return id && conversationId && receivedAt
+    ? { id, threadId: conversationId, receivedAt }
     : undefined
-}
-
-/** Messages of a listing with their id, conversation and time; others are skipped. */
-function parseListed(body: unknown): Mail.ListedMessage[] {
-  return entries(body)
-    .map(entry => listedOf(entry))
-    .filter(entry => entry !== undefined)
 }
 
 /**
@@ -192,26 +171,12 @@ function parseEnvelope(value: Message): Mail.Envelope | undefined {
   }
 }
 
-/** The envelopes of a judge page. */
-function parseEnvelopes(body: unknown): Mail.Envelope[] {
-  return entries(body)
-    .map(entry => parseEnvelope(entry))
-    .filter(entry => entry !== undefined)
-}
-
-/** Whom the sent messages of a listing went to; a message without a time is skipped. */
-function parseSent(body: unknown): Mail.SentEnvelope[] {
-  return entries(body).flatMap(value =>
-    value.sentDateTime
-      ? [
-          {
-            to: participants(value.toRecipients),
-            cc: participants(value.ccRecipients),
-            sentAt: value.sentDateTime,
-          },
-        ]
-      : [],
-  )
+/** Whom a sent message went to, or `undefined` for a message without a time. */
+function parseSent(value: Message): Mail.SentEnvelope | undefined {
+  const sentAt = isoOf(value.sentDateTime)
+  return sentAt
+    ? { to: participants(value.toRecipients), cc: participants(value.ccRecipients), sentAt }
+    : undefined
 }
 
 /** The subject without reply and forward prefixes, which the thread view does not need. */
@@ -245,8 +210,8 @@ function toThread(
 
 const microsoftMessages = {
   parseList,
-  parseListed,
-  parseEnvelopes,
+  parseListed: listedOf,
+  parseEnvelope,
   parseSent,
   toThread,
   listUnsubscribe: LIST_UNSUBSCRIBE,
