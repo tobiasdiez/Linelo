@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import type { ComponentPublicInstance } from 'vue'
 import type { TerminalAction } from '#shared/utils/decision-queue'
 import decisionActions from '~/data/decision-actions'
 
@@ -20,23 +19,11 @@ const emit = defineEmits<{
 }>()
 
 const headingId = useId()
-const buttons = new Map<TerminalAction['kind'], HTMLElement>()
-
-function setButton(
-  kind: TerminalAction['kind'],
-  instance: Element | ComponentPublicInstance | null,
-): void {
-  const element: unknown = instance && '$el' in instance ? instance.$el : instance
-  if (element instanceof HTMLElement) {
-    buttons.set(kind, element)
-  } else {
-    buttons.delete(kind)
-  }
-}
+const buttons = useFocusRegistry<TerminalAction['kind']>()
 
 /** Moves focus to the action's button, for example when the composer it opened closes. */
 function focusAction(kind: TerminalAction['kind']): void {
-  buttons.get(kind)?.focus()
+  buttons.focus(kind)
 }
 
 function act(kind: TerminalAction['kind']): void {
@@ -60,7 +47,7 @@ defineExpose({ focusAction })
       <UButton
         v-for="action in decisionActions"
         :key="action.kind"
-        :ref="instance => setButton(action.kind, instance)"
+        :ref="instance => buttons.register(action.kind, instance)"
         :label="action.label"
         :color="action.primary ? 'primary' : 'neutral'"
         :variant="action.primary ? 'solid' : 'outline'"
