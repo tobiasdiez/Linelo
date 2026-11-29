@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { InboxMessageView, UCard } from '#components'
-import inboxBuilders from '~/data/inbox-builders'
+import inboxBuilders from '~/storybook/inbox'
 
 const withAttachment = inboxBuilders.storyMessage('thread-vendor-review')
 const short = inboxBuilders.storyMessage('thread-staging')

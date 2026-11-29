@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test'
 import type { QueueState } from '#shared/utils/decision-queue'
 import decisionQueue from '#shared/utils/decision-queue'
-import inboxBuilders from '~/data/inbox-builders'
+import inboxBuilders from '~/storybook/inbox'
 
 const { message, queueItem } = inboxBuilders
 const first = queueItem({ id: 'a' })

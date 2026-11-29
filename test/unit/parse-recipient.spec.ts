@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test'
 import emailAddress from '#shared/utils/email-address'
-import inboxBuilders from '~/data/inbox-builders'
+import inboxBuilders from '~/storybook/inbox'
 import parseRecipient from '~/utils/parse-recipient'
 import participants from '#shared/utils/participants'
 

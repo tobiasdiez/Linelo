@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { InboxMessageTime } from '#components'
-import inboxBuilders from '~/data/inbox-builders'
+import inboxBuilders from '~/storybook/inbox'
 
 const MILLISECONDS_PER_HOUR = 3_600_000
 const now = inboxBuilders.now.getTime()

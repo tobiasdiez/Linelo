@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vite-plus/test'
 import { page, userEvent } from 'vite-plus/test/browser'
 import composer from './composer-locators'
 import fakeInbox from './fake-inbox-api'
-import inboxBuilders from '~/data/inbox-builders'
+import inboxBuilders from '~/storybook/inbox'
 import renderApp from './render-app'
 import stateKeys from '~/data/state-keys'
 

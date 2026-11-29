@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { InboxComposerReply } from '#components'
-import inboxBuilders from '~/data/inbox-builders'
+import inboxBuilders from '~/storybook/inbox'
 
 const { mailboxOwner, storyMessage, storySuggestion } = inboxBuilders
 const confirm = storySuggestion('thread-vendor-review', 'vendor-review-confirm', 'reply')

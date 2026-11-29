@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { InboxWhyShownHint } from '#components'
-import inboxBuilders from '~/data/inbox-builders'
+import inboxBuilders from '~/storybook/inbox'
 
 const { whyShown } = inboxBuilders.storyItem('thread-vendor-review')
 </script>
