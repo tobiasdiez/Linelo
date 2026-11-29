@@ -74,6 +74,7 @@ function useCalendar(): CalendarApi {
   const activeChosen = useState(stateKeys.calendarActiveChosen, () => false)
   const resolved = useState<Resolution[]>(stateKeys.calendarResolved, () => [])
   const deciding = useState(stateKeys.calendarDeciding, () => false)
+  const api = useCalendarApi()
   const { leaveIfSignedOut } = useSignInRedirect()
 
   const active = computed(() =>
@@ -127,9 +128,7 @@ function useCalendar(): CalendarApi {
       status.value = 'loading'
     }
     try {
-      const response = await $fetch<WeekResponse>('/api/calendar/week', {
-        query: week.instants(target, calendarClock.timeZone()),
-      })
+      const response = await api.week(week.instants(target, calendarClock.timeZone()))
       if (request !== requests.latest) {
         return
       }
@@ -149,7 +148,7 @@ function useCalendar(): CalendarApi {
 
   async function sync(): Promise<CalendarSyncResponse | undefined> {
     try {
-      return await $fetch<CalendarSyncResponse>('/api/calendar/sync', { method: 'POST' })
+      return await api.sync()
     } catch (error) {
       if (!(await handled(error))) {
         console.error('Syncing the calendar failed', error)
@@ -198,10 +197,7 @@ function useCalendar(): CalendarApi {
         eventId: suggestion.eventId,
         decision,
       }
-      const response = await $fetch<DecisionResponse>('/api/calendar/decisions', {
-        method: 'POST',
-        body,
-      })
+      const response = await api.decide(body)
       resolved.value = [
         ...resolved.value,
         {
@@ -241,9 +237,7 @@ function useCalendar(): CalendarApi {
       return undefined
     }
     try {
-      await $fetch(`/api/calendar/decisions/${encodeURIComponent(decisionId)}`, {
-        method: 'DELETE',
-      })
+      await api.undo(decisionId)
     } catch (error) {
       if (await leaveIfSignedOut(error)) {
         return undefined

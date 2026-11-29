@@ -1,9 +1,4 @@
-import type {
-  CalendarsResponse,
-  ListedCalendar,
-  SourceRequest,
-  SourceResponse,
-} from '#shared/api/calendar'
+import type { CalendarsResponse, ListedCalendar, SourceRequest } from '#shared/api/calendar'
 import type { ComputedRef } from 'vue'
 import type { LoadStatus } from '~/types/calendar-view'
 import stateKeys from '~/data/state-keys'
@@ -52,6 +47,7 @@ function useCalendarSources(): CalendarSources {
   const status = useState<LoadStatus>(stateKeys.calendarListingStatus, () => 'idle')
   const choices = useState<Record<string, boolean>>(stateKeys.calendarPickerChoices, () => ({}))
   const revision = useState(stateKeys.calendarSourcesRevision, () => 0)
+  const api = useCalendarApi()
   const { leaveIfSignedOut } = useSignInRedirect()
   const toast = useToast()
 
@@ -61,7 +57,7 @@ function useCalendarSources(): CalendarSources {
       status.value = 'loading'
     }
     try {
-      listing.value = await $fetch<CalendarsResponse>('/api/calendars')
+      listing.value = await api.calendars()
       status.value = 'ready'
     } catch (error) {
       if (await leaveIfSignedOut(error)) {
@@ -103,15 +99,10 @@ function useCalendarSources(): CalendarSources {
   async function save(calendar: ListedCalendar, chosen: boolean): Promise<void> {
     if (chosen) {
       const body: SourceRequest = { kind: calendar.kind, externalId: calendar.externalId }
-      const added = await $fetch<SourceResponse>('/api/calendars/sources', {
-        method: 'POST',
-        body,
-      })
+      const added = await api.addSource(body)
       withSource(calendar.externalId, added.id)
     } else if (calendar.sourceId) {
-      await $fetch(`/api/calendars/sources/${encodeURIComponent(calendar.sourceId)}`, {
-        method: 'DELETE',
-      })
+      await api.removeSource(calendar.sourceId)
       withSource(calendar.externalId, undefined)
     }
   }
