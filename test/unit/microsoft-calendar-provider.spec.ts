@@ -11,6 +11,8 @@ const WEEK = { from: '2026-11-15T23:00:00.000Z', to: '2026-11-22T23:00:00.000Z' 
 const BERLIN = 'W. Europe Standard Time'
 const IMMUTABLE_IDS = 'IdType="ImmutableId"'
 const { MILLISECONDS_PER_DAY } = calendarTime
+/** How often the SDK calls Graph for a call that keeps failing with 429, 503 or 504: once, and three times more. */
+const SDK_TRIES = 4
 
 /** A Graph event as a UTC listing sends it. */
 function graphEvent(fields: Record<string, unknown>): Record<string, unknown> {
@@ -56,9 +58,8 @@ function graphMaster(fields: Record<string, unknown> = {}): Record<string, unkno
   }
 }
 
-function provider(graph: ReturnType<typeof fakeGraph>) {
-  return createMicrosoftCalendarProvider({ fetch: graph.fetch, now: () => NOW })
-}
+/** The adapter, which calls the fake Graph of the test through the global `fetch`. */
+const calendars = createMicrosoftCalendarProvider({ now: () => NOW })
 
 const { connection } = mailFakes
 
@@ -76,9 +77,9 @@ describe('microsoft calendar provider: calendars', () => {
       },
     }))
 
-    const calendars = await provider(graph).listCalendars(connection())
+    const listed = await calendars.listCalendars(connection())
 
-    expect(calendars).toStrictEqual([
+    expect(listed).toStrictEqual([
       { externalId: 'calendar-main', name: 'Calendar', isDefault: true },
       { externalId: 'calendar-club', name: 'Robotics Club', isDefault: false },
     ])
@@ -120,7 +121,7 @@ describe('microsoft calendar provider: calendar views', () => {
       },
     }))
 
-    const events = await provider(graph).listMainEvents(connection(), WEEK)
+    const events = await calendars.listMainEvents(connection(), WEEK)
 
     expect(events[0]).toStrictEqual({
       id: 'event-build-night',
@@ -141,7 +142,7 @@ describe('microsoft calendar provider: calendar views', () => {
       ['Public holiday', '2026-11-21', '2026-11-22'],
       ['Thanksgiving trip', '2026-11-21', '2026-11-23'],
     ])
-    const [[view] = []] = graph.batches()
+    const [view] = graph.calls
     expect(view?.url.pathname).toBe('/v1.0/me/calendar/calendarView')
     expect(Object.fromEntries(view?.url.searchParams ?? [])).toMatchObject({
       startDateTime: WEEK.from,
@@ -155,7 +156,7 @@ describe('microsoft calendar provider: calendar views', () => {
 
   it('keeps what decides whether an event is offered', async () => {
     expect.hasAssertions()
-    const graph = fakeGraph(() => ({
+    fakeGraph(() => ({
       status: httpStatus.ok,
       body: {
         value: [
@@ -173,7 +174,7 @@ describe('microsoft calendar provider: calendar views', () => {
       },
     }))
 
-    const events = await provider(graph).reader(connection(), 'calendar-club').listEvents(WEEK)
+    const events = await calendars.reader(connection(), 'calendar-club').listEvents(WEEK)
 
     expect(
       events.map(({ id, seriesMasterId, exception, cancelled, title, location, ...rest }) => [
@@ -211,7 +212,7 @@ describe('microsoft calendar provider: calendar views', () => {
       }
     })
 
-    const events = await provider(graph).reader(connection(), 'calendar-club').listEvents(WEEK)
+    const events = await calendars.reader(connection(), 'calendar-club').listEvents(WEEK)
 
     expect(events.map(event => event.id)).toStrictEqual([
       'event-page-0',
@@ -219,14 +220,14 @@ describe('microsoft calendar provider: calendar views', () => {
       'event-page-2',
     ])
     expect(graph.calls.map(call => call.url.pathname)).toStrictEqual([
-      '/v1.0/$batch',
+      '/v1.0/me/calendars/calendar-club/calendarView',
       '/v1.0/me/calendars/calendar-club/calendarView',
       '/v1.0/me/calendars/calendar-club/calendarView',
     ])
     expect(graph.calls.at(-1)?.headers.Prefer).toBe(IMMUTABLE_IDS)
   })
 
-  it('sends the views asked for at once in one batch, each failing on its own', async () => {
+  it('reads each calendar on its own, each failing on its own', async () => {
     expect.hasAssertions()
     const graph = fakeGraph(request => {
       if (request.url.pathname.includes('calendar-club')) {
@@ -240,7 +241,6 @@ describe('microsoft calendar provider: calendar views', () => {
       }
       return { status: httpStatus.ok, body: { value: [graphEvent({})] } }
     })
-    const calendars = provider(graph)
     const mara = connection()
 
     const [main, club, seminar, gone] = await Promise.allSettled([
@@ -250,15 +250,11 @@ describe('microsoft calendar provider: calendar views', () => {
       calendars.reader(mara, 'calendar-gone').listEvents(WEEK),
     ])
 
-    expect(
-      graph.batches().map(requests => requests.map(request => request.url.pathname)),
-    ).toStrictEqual([
-      [
-        '/v1.0/me/calendar/calendarView',
-        '/v1.0/me/calendars/calendar-club/calendarView',
-        '/v1.0/me/calendars/calendar-seminar/calendarView',
-        '/v1.0/me/calendars/calendar-gone/calendarView',
-      ],
+    expect(graph.calls.map(call => call.url.pathname).toSorted()).toStrictEqual([
+      '/v1.0/me/calendar/calendarView',
+      '/v1.0/me/calendars/calendar-club/calendarView',
+      '/v1.0/me/calendars/calendar-gone/calendarView',
+      '/v1.0/me/calendars/calendar-seminar/calendarView',
     ])
     expect(main).toMatchObject({ status: 'fulfilled', value: [{ id: 'event-build-night' }] })
     expect(club).toMatchObject({ status: 'rejected', reason: { kind: 'consent' } })
@@ -266,21 +262,7 @@ describe('microsoft calendar provider: calendar views', () => {
     expect(gone).toMatchObject({ status: 'rejected', reason: { kind: 'unavailable' } })
   })
 
-  it('sends one batch per account, and a later tick its own', async () => {
-    expect.hasAssertions()
-    const graph = fakeGraph(() => ({ status: httpStatus.ok, body: { value: [] } }))
-    const calendars = provider(graph)
-
-    await Promise.all([
-      calendars.listMainEvents(connection('personal'), WEEK),
-      calendars.listMainEvents(connection('office'), WEEK),
-    ])
-    await calendars.listMainEvents(connection('personal'), WEEK)
-
-    expect(graph.batches().map(requests => requests.length)).toStrictEqual([1, 1, 1])
-  })
-
-  it('refreshes the token and sends the batch again when a view inside it is refused', async () => {
+  it('refreshes the token and reads the view again when Graph refuses it', async () => {
     expect.hasAssertions()
     const statuses = [httpStatus.unauthorized]
     const graph = fakeGraph(() => {
@@ -289,7 +271,7 @@ describe('microsoft calendar provider: calendar views', () => {
     })
     const mara = connection()
 
-    const events = await provider(graph).listMainEvents(mara, WEEK)
+    const events = await calendars.listMainEvents(mara, WEEK)
 
     expect(events).toHaveLength(1)
     expect(graph.calls.map(call => call.headers.Authorization)).toStrictEqual([
@@ -298,12 +280,11 @@ describe('microsoft calendar provider: calendar views', () => {
     ])
   })
 
-  it('fails every view of the batch when Graph does not answer', async () => {
+  it('fails each view when Graph stays unavailable, after the SDK tried each three times more', async () => {
     expect.hasAssertions()
     const graph = fakeGraph(() => ({ status: httpStatus.ok }), {
       status: () => httpStatus.serviceUnavailable,
     })
-    const calendars = provider(graph)
 
     const outcomes = await Promise.allSettled([
       calendars.listMainEvents(connection(), WEEK),
@@ -314,6 +295,8 @@ describe('microsoft calendar provider: calendar views', () => {
       { status: 'rejected', reason: { kind: 'unavailable' } },
       { status: 'rejected', reason: { kind: 'unavailable' } },
     ])
+    // Each view tried once, and three times more by the SDK
+    expect(graph.calls).toHaveLength(SDK_TRIES * 2)
   })
 })
 
@@ -360,7 +343,7 @@ describe('microsoft calendar provider: events and series', () => {
       return { status: httpStatus.notFound }
     })
 
-    const found = await provider(graph)
+    const found = await calendars
       .reader(connection(), 'calendar-club')
       .getEvents([
         'event-build-night',
@@ -399,14 +382,12 @@ describe('microsoft calendar provider: events and series', () => {
       { id: 'series-club', seriesMaster: true },
       { id: 'gone', gone: true },
     ])
-    const [requests = []] = graph.batches()
-    expect(requests[0]?.url.pathname).toBe(
-      '/v1.0/me/calendars/calendar-club/events/event-build-night',
-    )
-    expect(requests[0]?.url.searchParams.get('$select')).toContain('body')
+    const read = graph.calls.find(call => call.url.pathname.endsWith('/event-build-night'))
+    expect(read?.url.pathname).toBe('/v1.0/me/calendars/calendar-club/events/event-build-night')
+    expect(read?.url.searchParams.get('$select')).toContain('body')
   })
 
-  it('reads the copies in the main calendar by id', async () => {
+  it('reads the copies in the main calendar by id, in one batch', async () => {
     expect.hasAssertions()
     const graph = fakeGraph(request =>
       request.url.pathname.endsWith('/copy-1')
@@ -414,24 +395,25 @@ describe('microsoft calendar provider: events and series', () => {
         : { status: httpStatus.notFound },
     )
 
-    const copies = await provider(graph).getMainEvents(connection(), ['copy-1', 'copy-2'])
+    const copies = await calendars.getMainEvents(connection(), ['copy-1', 'copy-2'])
 
     expect(copies).toMatchObject([
       { id: 'copy-1', version: 'copy-change-2' },
       { id: 'copy-2', gone: true },
     ])
-    expect(graph.batches()[0]?.map(request => request.url.pathname)).toStrictEqual([
+    expect(graph.calls.map(call => call.url.pathname).toSorted()).toStrictEqual([
       '/v1.0/me/events/copy-1',
       '/v1.0/me/events/copy-2',
     ])
+    expect(graph.batches.map(batch => batch.length)).toStrictEqual([2])
   })
 
-  it('fails to read events when a part of the batch is refused', async () => {
+  it('fails to read events when Graph refuses one', async () => {
     expect.hasAssertions()
-    const graph = fakeGraph(() => ({ status: httpStatus.forbidden }))
+    fakeGraph(() => ({ status: httpStatus.forbidden }))
 
     await expect(
-      provider(graph).reader(connection(), 'calendar-club').getEvents(['event-1']),
+      calendars.reader(connection(), 'calendar-club').getEvents(['event-1']),
     ).rejects.toMatchObject({ kind: 'consent' })
   })
 
@@ -456,7 +438,7 @@ describe('microsoft calendar provider: events and series', () => {
       return { status: httpStatus.notFound }
     })
 
-    const series = await provider(graph)
+    const series = await calendars
       .reader(connection(), 'calendar-club')
       .getSeries(['series-club', 'series-custom', 'series-gone'])
 
@@ -479,9 +461,9 @@ describe('microsoft calendar provider: events and series', () => {
         cancelledDates: [],
       },
     ])
-    const [requests = []] = graph.batches()
-    expect(requests[0]?.url.searchParams.get('$select')).toContain('cancelledOccurrences')
-    expect(requests[0]?.headers.Prefer).toBe(IMMUTABLE_IDS)
+    const [read] = graph.calls
+    expect(read?.url.searchParams.get('$select')).toContain('cancelledOccurrences')
+    expect(read?.headers.Prefer).toBe(IMMUTABLE_IDS)
   })
 
   it('copies a series from its next occurrence, at its local time in its zone', async () => {
@@ -517,7 +499,7 @@ describe('microsoft calendar provider: events and series', () => {
       }
     })
 
-    const [series] = await provider(graph)
+    const [series] = await calendars
       .reader(connection(), 'calendar-club')
       .getSeriesContent(['series-club'])
 
@@ -533,7 +515,9 @@ describe('microsoft calendar provider: events and series', () => {
         range: { ...weeklyOnThursday.range, startDate: '2026-11-19' },
       },
     })
-    const [, zoned = []] = graph.batches()
+    const zoned = graph.calls
+      .filter(call => call.headers.Prefer?.includes('outlook.timezone'))
+      .toSorted((first, second) => first.url.pathname.localeCompare(second.url.pathname))
     expect(zoned.map(request => [request.url.pathname, request.headers.Prefer])).toStrictEqual([
       [
         '/v1.0/me/calendars/calendar-club/events/series-club',
@@ -550,6 +534,8 @@ describe('microsoft calendar provider: events and series', () => {
         NOW.getTime() + calendarTime.NEXT_OCCURRENCE_DAYS * MILLISECONDS_PER_DAY,
       ).toISOString(),
     })
+    // The masters in one batch, then their starts and next occurrences in their zone in another
+    expect(graph.batches.map(batch => batch.length)).toStrictEqual([1, 2])
   })
 
   it('keeps the original start and pattern of a series without a next occurrence', async () => {
@@ -578,7 +564,7 @@ describe('microsoft calendar provider: events and series', () => {
       }
     })
 
-    const [series] = await provider(graph)
+    const [series] = await calendars
       .reader(connection(), 'calendar-club')
       .getSeriesContent(['series-club'])
 
@@ -587,12 +573,14 @@ describe('microsoft calendar provider: events and series', () => {
       recurrence: ended,
     })
     // A custom zone falls back to UTC
-    expect(graph.batches()[1]?.[0]?.headers.Prefer).toBe(`${IMMUTABLE_IDS}, outlook.timezone="UTC"`)
+    expect(
+      graph.calls.find(call => call.headers.Prefer?.includes('outlook.timezone'))?.headers.Prefer,
+    ).toBe(`${IMMUTABLE_IDS}, outlook.timezone="UTC"`)
   })
 
   it('fails to copy a series when its next occurrence cannot be read', async () => {
     expect.hasAssertions()
-    const graph = fakeGraph(request => {
+    fakeGraph(request => {
       if (!request.headers.Prefer?.includes('outlook.timezone')) {
         return { status: httpStatus.ok, body: graphMaster() }
       }
@@ -602,7 +590,7 @@ describe('microsoft calendar provider: events and series', () => {
     })
 
     await expect(
-      provider(graph).reader(connection(), 'calendar-club').getSeriesContent(['series-club']),
+      calendars.reader(connection(), 'calendar-club').getSeriesContent(['series-club']),
     ).rejects.toMatchObject({ kind: 'unavailable' })
   })
 })
@@ -630,7 +618,7 @@ describe('microsoft calendar provider: writing the main calendar', () => {
       }),
     }))
 
-    const copy = await provider(graph).createEvent(connection(), content, 'decision-1')
+    const copy = await calendars.createEvent(connection(), content, 'decision-1')
 
     expect(copy).toStrictEqual({
       id: 'copy-1',
@@ -677,7 +665,7 @@ describe('microsoft calendar provider: writing the main calendar', () => {
       }),
     }))
 
-    const copy = await provider(graph).createEvent(
+    const copy = await calendars.createEvent(
       connection(),
       { ...content, recurrence: weeklyOnThursday },
       'decision-2',
@@ -691,11 +679,11 @@ describe('microsoft calendar provider: writing the main calendar', () => {
 
   it('fails when Graph creates an event without an id', async () => {
     expect.hasAssertions()
-    const graph = fakeGraph(() => ({ status: httpStatus.created, body: {} }))
+    fakeGraph(() => ({ status: httpStatus.created, body: {} }))
 
-    await expect(
-      provider(graph).createEvent(connection(), content, 'decision-3'),
-    ).rejects.toMatchObject({ kind: 'unavailable' })
+    await expect(calendars.createEvent(connection(), content, 'decision-3')).rejects.toMatchObject({
+      kind: 'unavailable',
+    })
   })
 
   it('updates a copy in place and returns its new version', async () => {
@@ -705,7 +693,7 @@ describe('microsoft calendar provider: writing the main calendar', () => {
       body: { id: 'copy-1', changeKey: 'copy-change-2' },
     }))
 
-    const updated = await provider(graph).updateEvent(connection(), 'copy/1', {
+    const updated = await calendars.updateEvent(connection(), 'copy/1', {
       start: content.start,
       end: content.end,
     })
@@ -723,7 +711,7 @@ describe('microsoft calendar provider: writing the main calendar', () => {
     expect.hasAssertions()
     const graph = fakeGraph(() => ({ status }))
 
-    await expect(provider(graph).deleteEvent(connection(), 'copy-1')).resolves.toBeUndefined()
+    await expect(calendars.deleteEvent(connection(), 'copy-1')).resolves.toBeUndefined()
     expect([graph.calls[0]?.method, graph.calls[0]?.url.pathname]).toStrictEqual([
       'DELETE',
       '/v1.0/me/events/copy-1',
@@ -735,9 +723,9 @@ describe('microsoft calendar provider: writing the main calendar', () => {
     [httpStatus.internalServerError, 'unavailable'],
   ])('fails to delete a copy on %i', async (status, kind) => {
     expect.hasAssertions()
-    const graph = fakeGraph(() => ({ status }))
+    fakeGraph(() => ({ status }))
 
-    await expect(provider(graph).deleteEvent(connection(), 'copy-1')).rejects.toMatchObject({
+    await expect(calendars.deleteEvent(connection(), 'copy-1')).rejects.toMatchObject({
       kind,
     })
   })
@@ -763,7 +751,6 @@ describe('microsoft calendar provider: writing the main calendar', () => {
         ],
       },
     }))
-    const calendars = provider(graph)
 
     const found = await calendars.findOccurrence(connection(), {
       seriesId: 'copy-1',
@@ -796,7 +783,7 @@ describe('microsoft calendar provider: errors', () => {
     })
     const mara = connection()
 
-    await expect(provider(graph).listCalendars(mara)).resolves.toStrictEqual([])
+    await expect(calendars.listCalendars(mara)).resolves.toStrictEqual([])
     expect(mara.accessToken).toHaveBeenLastCalledWith({ force: true })
     expect(graph.calls.map(call => call.headers.Authorization)).toStrictEqual([
       'Bearer stored-token',
@@ -806,11 +793,11 @@ describe('microsoft calendar provider: errors', () => {
 
   it('asks to sign in again when Graph refuses the refreshed token too', async () => {
     expect.hasAssertions()
-    const graph = fakeGraph(() => ({ status: httpStatus.ok }), {
+    fakeGraph(() => ({ status: httpStatus.ok }), {
       status: () => httpStatus.unauthorized,
     })
 
-    await expect(provider(graph).listCalendars(connection())).rejects.toMatchObject({
+    await expect(calendars.listCalendars(connection())).rejects.toMatchObject({
       kind: 'reconnect',
     })
   })
@@ -821,8 +808,7 @@ describe('microsoft calendar provider: errors', () => {
     [httpStatus.tooManyRequests, 'unavailable'],
   ])('reports %i as %s', async (status, kind) => {
     expect.hasAssertions()
-    const graph = fakeGraph(() => ({ status: httpStatus.ok }), { status: () => status })
-    const calendars = provider(graph)
+    fakeGraph(() => ({ status: httpStatus.ok }), { status: () => status })
 
     await expect(calendars.listCalendars(connection())).rejects.toMatchObject({ kind })
     await expect(

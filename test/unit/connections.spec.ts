@@ -61,7 +61,7 @@ describe('mail connections', () => {
       },
     ])
     // The real adapter, so this follows what Microsoft mailboxes need
-    const providers = { microsoft: createMicrosoftProvider({ fetch: vi.fn<typeof fetch>() }) }
+    const providers = { microsoft: createMicrosoftProvider() }
 
     const mailboxes = await loadMailboxes({ ...dependencies, providers }, userId)
 
