@@ -1,4 +1,5 @@
 /// <reference types="node" />
+import type { Answers, Judge } from '#server/ranking/types'
 import { describe, expect, it } from 'vite-plus/test'
 import createDemoProvider from '#server/mail/providers/demo'
 import createJevJudge from '#server/ranking/judges/jev'
@@ -26,7 +27,7 @@ function rounded(value: number): number {
   return Math.round(value * HUNDREDTHS) / HUNDREDTHS
 }
 
-function frozenAnswers({ asksMe, automated, timePressure }: Ranking.Answers): Ranking.Answers {
+function frozenAnswers({ asksMe, automated, timePressure }: Answers): Answers {
   return {
     asksMe: rounded(asksMe),
     automated: rounded(automated),
@@ -38,7 +39,7 @@ function frozenAnswers({ asksMe, automated, timePressure }: Ranking.Answers): Ra
 }
 
 /** Jev with the pinned model, so the frozen answers are those of the version the product asks. */
-function jev(): Ranking.Judge {
+function jev(): Judge {
   const apiKey = process.env.TYPESAFE_API_KEY
   if (!apiKey) {
     throw new Error('TYPESAFE_API_KEY is not set: put it into .env to ask Jev (see README)')

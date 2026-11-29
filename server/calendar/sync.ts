@@ -1,3 +1,5 @@
+import type { CalendarAccount, CalendarContext, EventContent, Outcome, SourceReader } from './types'
+import type { CalendarEvent, CalendarSyncResponse, Removal } from '#shared/api/calendar'
 import { and, asc, eq, gt, inArray, isNull, lt, or } from 'drizzle-orm'
 import { calendarDecisions, users } from '../db/schema'
 import copies from './copies'
@@ -47,22 +49,22 @@ const DEFAULT_LIMITS: Limits = {
 /** A source that answered, with its events in the horizon and its accepted rows. */
 interface Reachable {
   source: SourceRow
-  reader: Calendar.SourceReader
-  events: readonly Calendar.Event[]
+  reader: SourceReader
+  events: readonly CalendarEvent[]
   rows: DecisionRow[]
 }
 
 /** One run: what it did so far, and when it has to stop. */
 interface Run {
-  db: Calendar.Context['db']
-  main: Calendar.Account
+  db: CalendarContext['db']
+  main: CalendarAccount
   now: Date
   limits: Limits
   deadline: number
   clock: () => number
   deletions: number
   updated: number
-  removed: Calendar.Removal[]
+  removed: Removal[]
   unreachable: Set<string>
   /** Rows this run deleted, so later steps leave them alone. */
   removedRows: Set<string>
@@ -147,7 +149,7 @@ async function removeCopy(
 async function updateCopy(
   run: Run,
   row: DecisionRow,
-  { content, version }: { content: Calendar.EventContent; version: string | null },
+  { content, version }: { content: EventContent; version: string | null },
 ): Promise<void> {
   if (!row.copyEventId) {
     return
@@ -442,7 +444,7 @@ function acceptedRows(
 /** Reads the sources that have copies, for the horizon. Sources without copies are not read: the week names them. */
 async function readReachable(
   run: Run,
-  { accounts, userId }: { accounts: readonly Calendar.Account[]; userId: string },
+  { accounts, userId }: { accounts: readonly CalendarAccount[]; userId: string },
 ): Promise<Reachable[]> {
   const active = await sources.active(run.db, userId)
   const rows = await acceptedRows(
@@ -473,10 +475,10 @@ async function readReachable(
  * back (`settleClaim`).
  */
 async function sync(
-  { db, accounts, main, now }: Calendar.Context,
+  { db, accounts, main, now }: CalendarContext,
   userId: string,
   { limits = DEFAULT_LIMITS, clock = Date.now }: { limits?: Limits; clock?: () => number } = {},
-): Promise<Calendar.Outcome<Calendar.SyncResponse>> {
+): Promise<Outcome<CalendarSyncResponse>> {
   const run: Run = {
     db,
     main,

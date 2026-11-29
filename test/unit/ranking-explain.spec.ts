@@ -1,3 +1,4 @@
+import type { Answers, Evaluation, Factor, FactorName, Facts } from '#server/ranking/types'
 import { describe, expect, it } from 'vite-plus/test'
 import explain from '#server/ranking/explain'
 import rankingFakes from './ranking-fakes'
@@ -30,14 +31,14 @@ const POINTS = {
   sortedOther: -8,
 } as const
 
-function factor(name: Ranking.FactorName, points: number, judged = false): Ranking.Factor {
+function factor(name: FactorName, points: number, judged = false): Factor {
   return { name, points, judged }
 }
 
 function evaluation(
-  factors: Ranking.Factor[],
+  factors: Factor[],
   { suggestHandled = false }: { suggestHandled?: boolean } = {},
-): Ranking.Evaluation {
+): Evaluation {
   return {
     score: 50,
     tier: 'normal',
@@ -49,7 +50,7 @@ function evaluation(
 }
 
 /** The line for one reason next to a reason that has nothing to say. */
-function lineFor(reason: Ranking.Factor): string {
+function lineFor(reason: Factor): string {
   const recency = factor('recency', POINTS.recency)
   return explain.whyShown(evaluation([reason, recency]))
 }
@@ -188,7 +189,7 @@ describe('ranking: why a message is shown', () => {
 
 describe('ranking: no closing sentence against the owner or the model', () => {
   const now = new Date('2026-10-12T10:30:00Z')
-  const facts: Ranking.Facts = {
+  const facts: Facts = {
     senderKey: 'sender',
     sameOrganisation: false,
     addressing: 'alone',
@@ -198,13 +199,13 @@ describe('ranking: no closing sentence against the owner or the model', () => {
     automatedAddress: false,
     timeWords: 'none',
   }
-  const asks: Ranking.Answers = {
+  const asks: Answers = {
     asksMe: 0.95,
     automated: 0.3,
     timePressure: { score: 1, confidence: 0.9 },
   }
 
-  function explained(overrides: Partial<Ranking.Facts>, answers: Ranking.Answers | null) {
+  function explained(overrides: Partial<Facts>, answers: Answers | null) {
     const result = scoring.evaluate({
       facts: { ...facts, ...overrides },
       correspondents: {},

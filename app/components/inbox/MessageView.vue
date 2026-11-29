@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { Message } from '#shared/api/inbox'
 import MessageTime from './MessageTime.vue'
 import ParticipantAvatar from './ParticipantAvatar.vue'
 
@@ -6,7 +7,7 @@ const BYTES_PER_KILOBYTE = 1024
 const BYTES_PER_MEGABYTE = BYTES_PER_KILOBYTE * BYTES_PER_KILOBYTE
 
 const { message } = defineProps<{
-  message: Inbox.Message
+  message: Message
 }>()
 
 const { displayName, listNames } = useCurrentUser()

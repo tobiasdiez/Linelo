@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vite-plus/test'
+import type { Participant } from '#shared/api/inbox'
 import createJevJudge from '#server/ranking/judges/jev'
 import fakeTypeSafes from './fake-typesafe'
 import httpStatus from '#shared/utils/http-status'
@@ -46,7 +47,7 @@ const QUESTIONS = {
     ],
   },
 }
-const priya: Inbox.Participant = { name: 'Priya Nair', email: 'priya.nair@northwind.co' }
+const priya: Participant = { name: 'Priya Nair', email: 'priya.nair@northwind.co' }
 const input = judgeInput(
   rankingFakes.envelope('m1', {
     cc: [priya],

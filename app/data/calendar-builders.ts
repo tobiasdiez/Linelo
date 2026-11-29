@@ -1,3 +1,10 @@
+import type {
+  CalendarEvent,
+  CalendarSuggestion,
+  CalendarsResponse,
+  WeekEvent,
+  WeekResponse,
+} from '#shared/api/calendar'
 import fixtureAccount from '#shared/data/fixture-account'
 import week from '~/utils/week'
 
@@ -20,9 +27,7 @@ const sources = {
 
 type Source = (typeof sources)[keyof typeof sources]
 
-function event(
-  overrides: Partial<Calendar.CalendarEvent> & Pick<Calendar.Event, 'id' | 'title'>,
-): Calendar.CalendarEvent {
+function event(overrides: Partial<WeekEvent> & Pick<CalendarEvent, 'id' | 'title'>): WeekEvent {
   return {
     iCalUId: `${overrides.id}-ical`,
     start: '2026-11-19T17:00:00Z',
@@ -42,13 +47,13 @@ function suggestion({
   overlaps = false,
   summary,
   ...fields
-}: Partial<Calendar.Event> &
-  Pick<Calendar.Event, 'id' | 'title'> & {
+}: Partial<CalendarEvent> &
+  Pick<CalendarEvent, 'id' | 'title'> & {
     source: Source
     overlaps?: boolean
     /** Makes it a series: one suggestion for the whole series. */
     summary?: string
-  }): Calendar.Suggestion {
+  }): CalendarSuggestion {
   const { webLink: _link, ...shown } = event(fields)
   const eventId = summary ? `${fields.id}-series` : fields.id
   return {
@@ -133,7 +138,7 @@ const offsite = event({
 })
 
 /** The story week: own events, a copy, and suggestions (a series, one that overlaps); Friday to Sunday free. */
-function storyWeek(overrides: Partial<Calendar.WeekResponse> = {}): Calendar.WeekResponse {
+function storyWeek(overrides: Partial<WeekResponse> = {}): WeekResponse {
   return {
     events: [lena, focusBlock, vendorReview, planning, weeklySync],
     suggestions: [rehearsal, opticsTalk, buildNight],
@@ -145,7 +150,7 @@ function storyWeek(overrides: Partial<Calendar.WeekResponse> = {}): Calendar.Wee
 }
 
 /** The copy `POST /api/calendar/decisions` answers for an accepted single event. */
-function copyOf(accepted: Calendar.Suggestion): Calendar.CalendarEvent {
+function copyOf(accepted: CalendarSuggestion): WeekEvent {
   return {
     ...accepted.event,
     id: `copy-${accepted.eventId}`,
@@ -156,9 +161,7 @@ function copyOf(accepted: Calendar.Suggestion): Calendar.CalendarEvent {
 }
 
 /** The picker's listing: the main calendar, Robotics Club chosen, the others not. */
-function calendarsListing(
-  overrides: Partial<Calendar.CalendarsResponse> = {},
-): Calendar.CalendarsResponse {
+function calendarsListing(overrides: Partial<CalendarsResponse> = {}): CalendarsResponse {
   return {
     account: { id: fixtureAccount.id, address: fixtureAccount.address },
     calendars: [

@@ -1,4 +1,6 @@
 import type { ComputedRef, Ref } from 'vue'
+import type { InboxResponse, QueueItem, Thread } from '#shared/api/inbox'
+import type { QueueState, TerminalAction } from '#shared/utils/decision-queue'
 import decisionQueue from '#shared/utils/decision-queue'
 import sessionScoped from '~/utils/session-scoped'
 import stateKeys from '~/data/state-keys'
@@ -23,14 +25,14 @@ type QueueStatus = 'idle' | 'ready' | 'checking' | 'waiting' | 'failed'
 
 interface ResolveOutcome {
   /** The item that left the queue. */
-  item: Inbox.QueueItem
+  item: QueueItem
   /** The reply was sent, but its follow-up task could not be created. */
   followUpFailed: boolean
 }
 
 interface InboxQueueApi {
   /** The item to decide now, `undefined` at inbox zero. */
-  current: ComputedRef<Inbox.QueueItem | undefined>
+  current: ComputedRef<QueueItem | undefined>
   status: Readonly<Ref<QueueStatus>>
   /** Failed again after "Try again". */
   stillFailing: ComputedRef<boolean>
@@ -61,14 +63,14 @@ interface InboxQueueApi {
    * or the user had to leave for sign-in. Rejects when the action failed; the
    * item then stays current.
    */
-  resolve: (action: Inbox.TerminalAction) => Promise<ResolveOutcome | undefined>
+  resolve: (action: TerminalAction) => Promise<ResolveOutcome | undefined>
   /**
    * Brings a resolved item back to the front of the queue at once, then reverts
    * Mark as handled in the mailbox. Rejects when that failed; the item stays.
    */
   undo: (key: string) => Promise<void>
   /** Replaces the whole queue, for example in tests. */
-  reset: (items: readonly Inbox.QueueItem[]) => void
+  reset: (items: readonly QueueItem[]) => void
 }
 
 /** The refill and the starting batch in flight, shared by everything that asks for one. */
@@ -82,7 +84,7 @@ const inFlightOf = sessionScoped<InFlight>(() => ({}))
 
 /** The queue of threads waiting for a decision, seeded from the server. */
 function useInboxQueue(): InboxQueueApi {
-  const state = useState<Inbox.QueueState>(stateKeys.inboxQueue, () => decisionQueue.create([]))
+  const state = useState<QueueState>(stateKeys.inboxQueue, () => decisionQueue.create([]))
   const status = useState<QueueStatus>(stateKeys.inboxQueueStatus, () => 'idle')
   const resolving = useState(stateKeys.inboxQueueResolving, () => false)
   const preparing = useState(stateKeys.inboxQueuePreparing, () => false)
@@ -109,12 +111,12 @@ function useInboxQueue(): InboxQueueApi {
   }
 
   /** The queue from the server; in the browser after any other request to the mailbox. */
-  function fetchInbox(limit: number, { start = false } = {}): Promise<Inbox.InboxResponse> {
+  function fetchInbox(limit: number, { start = false } = {}): Promise<InboxResponse> {
     const query = start ? { limit, start: 1 } : { limit }
-    return sync.exclusive(() => requestFetch<Inbox.InboxResponse>('/api/inbox', { query }))
+    return sync.exclusive(() => requestFetch<InboxResponse>('/api/inbox', { query }))
   }
 
-  function showQueue(items: readonly Inbox.QueueItem[]): void {
+  function showQueue(items: readonly QueueItem[]): void {
     state.value = decisionQueue.refresh(state.value, items)
     preparing.value = false
     retried.value = false
@@ -204,7 +206,7 @@ function useInboxQueue(): InboxQueueApi {
   }
 
   /** The first page once the starting batch ran; with still nothing to show, after a sync to its end. */
-  async function firstPageAfterBatch(): Promise<Inbox.InboxResponse | undefined> {
+  async function firstPageAfterBatch(): Promise<InboxResponse | undefined> {
     const first = await fetchInbox(FIRST_PAGE)
     if (first.items.length > 0 || !first.preparing) {
       return first
@@ -213,8 +215,8 @@ function useInboxQueue(): InboxQueueApi {
   }
 
   /** The starting batch and the first page; while another tab's step holds the mailbox, the queue may fill without the batch. */
-  async function firstPage(): Promise<Inbox.InboxResponse | undefined> {
-    const meanwhile: { response?: Inbox.InboxResponse } = {}
+  async function firstPage(): Promise<InboxResponse | undefined> {
+    const meanwhile: { response?: InboxResponse } = {}
     const batched = await sync.startBatch(async () => {
       const response = await fetchInbox(FIRST_PAGE)
       meanwhile.response = response.items.length > 0 ? response : undefined
@@ -317,7 +319,7 @@ function useInboxQueue(): InboxQueueApi {
     }
   }
 
-  async function carryOut(thread: Inbox.Thread, action: Inbox.TerminalAction): Promise<void> {
+  async function carryOut(thread: Thread, action: TerminalAction): Promise<void> {
     switch (action.kind) {
       case 'reply': {
         await mail.sendReply(thread, { body: action.body, to: action.to, cc: action.cc })
@@ -338,10 +340,7 @@ function useInboxQueue(): InboxQueueApi {
   }
 
   /** Best effort: the reply is already sent, so a failure here must not undo or repeat it. */
-  async function createFollowUp(
-    thread: Inbox.Thread,
-    action: Inbox.TerminalAction,
-  ): Promise<boolean> {
+  async function createFollowUp(thread: Thread, action: TerminalAction): Promise<boolean> {
     if (action.kind !== 'reply' || !action.followUpTask) {
       return true
     }
@@ -354,7 +353,7 @@ function useInboxQueue(): InboxQueueApi {
     }
   }
 
-  async function resolve(action: Inbox.TerminalAction): Promise<ResolveOutcome | undefined> {
+  async function resolve(action: TerminalAction): Promise<ResolveOutcome | undefined> {
     const item = current.value
     if (!item || resolving.value) {
       return undefined
@@ -404,7 +403,7 @@ function useInboxQueue(): InboxQueueApi {
     void sync.untilDone()
   }
 
-  function reset(items: readonly Inbox.QueueItem[]): void {
+  function reset(items: readonly QueueItem[]): void {
     state.value = decisionQueue.create(items)
     preparing.value = false
     retried.value = false

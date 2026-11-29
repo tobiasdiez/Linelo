@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { ComponentPublicInstance } from 'vue'
 import RailHeading from './RailHeading.vue'
+import type { Suggestion } from '#shared/api/inbox'
 import SuggestionCard from './SuggestionCard.vue'
 
 interface Focusable {
@@ -13,7 +14,7 @@ const {
   busy = false,
   pending = undefined,
 } = defineProps<{
-  suggestions: Inbox.Suggestion[]
+  suggestions: Suggestion[]
   /** A model contributed (`QueueItem.assisted`): the heading carries the AI badge. */
   assisted?: boolean
   /** Blocks the suggestions, and their number keys, while an action is being carried out. */
@@ -23,7 +24,7 @@ const {
 }>()
 
 const emit = defineEmits<{
-  choose: [suggestion: Inbox.Suggestion]
+  choose: [suggestion: Suggestion]
 }>()
 
 const headingId = useId()
@@ -51,7 +52,7 @@ function focusSuggestion(id: string): void {
   cards.get(id)?.focus()
 }
 
-function choose(suggestion: Inbox.Suggestion): void {
+function choose(suggestion: Suggestion): void {
   if (!busy) {
     emit('choose', suggestion)
   }

@@ -1,3 +1,4 @@
+import type { InboxSyncRequest, InboxSyncResponse, StepResult } from '#shared/api/inbox'
 import sessionScoped from '~/utils/session-scoped'
 import stateKeys from '~/data/state-keys'
 
@@ -11,7 +12,7 @@ const MAX_BUSY = 10
 const timing = { retryAfterMs: 1000 }
 
 /** A sync call's outcome: the step's answer, still `busy` after ten tries, or `settled` when the wait was no longer needed. */
-type CallOutcome = Ranking.StepResult | 'settled'
+type CallOutcome = StepResult | 'settled'
 
 interface InboxSyncApi {
   /**
@@ -58,10 +59,10 @@ function wait(): Promise<void> {
   })
 }
 
-function post(lane: Lane, start: boolean): Promise<Inbox.SyncResponse> {
-  const body: Inbox.SyncRequest = { start }
+function post(lane: Lane, start: boolean): Promise<InboxSyncResponse> {
+  const body: InboxSyncRequest = { start }
   return exclusiveIn(lane, () =>
-    $fetch<Inbox.SyncResponse>('/api/inbox/sync', { method: 'POST', body }),
+    $fetch<InboxSyncResponse>('/api/inbox/sync', { method: 'POST', body }),
   )
 }
 

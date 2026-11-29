@@ -1,4 +1,5 @@
 import MailError from '../mail/mail-error'
+import type { TokenSource } from '../mail/types'
 import type createAuth from './create-auth'
 
 /**
@@ -6,7 +7,7 @@ import type createAuth from './create-auth'
  * the rotated refresh token. Any failure to get one (the grant was revoked,
  * the refresh token expired, the token endpoint failed) asks the user to sign in again.
  */
-function createTokenSource(auth: ReturnType<typeof createAuth>): Mail.TokenSource {
+function createTokenSource(auth: ReturnType<typeof createAuth>): TokenSource {
   /** Better Auth's answer: the stored token, refreshed when expired (or when `force` asks for it). */
   async function fetchToken(
     account: { id: string; userId: string },

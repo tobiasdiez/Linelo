@@ -26,6 +26,12 @@ export default defineConfig({
       'eslint/sort-keys': 'off',
       // Allow export statements everywhere (handy for eg nuxt modules)
       'import/exports-last': 'off',
+      // Allow named exports, declared where they are defined (as `export interface`)
+      'import/no-named-export': 'off',
+      'import/prefer-default-export': 'off',
+      'import/group-exports': 'off',
+      // A module's default export and its types come in separate imports
+      'eslint/no-duplicate-imports': ['error', { allowSeparateTypeImports: true }],
       // Enforce function declarations
       'eslint/func-style': ['error', 'declaration'],
       // The database schema is consumed whole, so a new table cannot be forgotten anywhere
@@ -83,11 +89,38 @@ export default defineConfig({
         },
       },
       {
-        // Tables are discovered by drizzle-kit through named exports
-        files: ['server/db/schema.ts'],
+        // Shared code runs on both sides, so it depends on neither
+        files: ['shared/**'],
         rules: {
-          'import/no-named-export': 'off',
-          'import/prefer-default-export': 'off',
+          'eslint/no-restricted-imports': [
+            'error',
+            {
+              patterns: [
+                {
+                  regex: String.raw`^(#server|~|~~/(server|app))(/|$)|^(\.\./)+(server|app)(/|$)`,
+                  message: 'Shared code must not import from the server or the app.',
+                },
+              ],
+            },
+          ],
+        },
+      },
+      {
+        // The app reaches the server only through its API
+        files: ['app/**'],
+        rules: {
+          'eslint/no-restricted-imports': [
+            'error',
+            {
+              patterns: [
+                {
+                  regex: String.raw`^(#server|~~/server)(/|$)|^(\.\./)+server(/|$)`,
+                  message:
+                    'The app must not import from the server: move the type to `shared/api`.',
+                },
+              ],
+            },
+          ],
         },
       },
       {

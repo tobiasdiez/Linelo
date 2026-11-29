@@ -1,4 +1,5 @@
 import * as schema from '#server/db/schema'
+import type { CalendarEvent, CalendarSyncResponse } from '#shared/api/calendar'
 import { describe, expect, it, vi } from 'vite-plus/test'
 import MailError from '#server/mail/mail-error'
 import calendarFakes from './calendar-fakes'
@@ -40,7 +41,7 @@ async function sync(
   setup: Setup,
   now = NOW,
   options: Parameters<typeof calendarSync.sync>[2] = {},
-): Promise<Calendar.SyncResponse> {
+): Promise<CalendarSyncResponse> {
   return bodyOf(await calendarSync.sync(setup.dependencies(now), setup.userId, options))
 }
 
@@ -60,7 +61,7 @@ async function fullRunJustDone(setup: Setup): Promise<void> {
     .where(eq(schema.users.id, setup.userId))
 }
 
-function changed(entry: Calendar.Event, fields: Partial<Calendar.Event>): void {
+function changed(entry: CalendarEvent, fields: Partial<CalendarEvent>): void {
   Object.assign(entry, fields)
 }
 

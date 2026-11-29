@@ -1,9 +1,11 @@
 <script setup lang="ts">
+import type { DecisionVerb, WeekResponse } from '#shared/api/calendar'
 import CalendarNotice from './CalendarNotice.vue'
 import SuggestionBar from './SuggestionBar.vue'
 import WeekFooter from './WeekFooter.vue'
 import WeekHeader from './WeekHeader.vue'
 import WeekList from './WeekList.vue'
+import type { WeekNotice } from '~/types/calendar-view'
 import calendarDecisionActions from '~/data/calendar-decision-actions'
 
 type Move = 'previous' | 'next' | 'today'
@@ -31,12 +33,12 @@ const {
   today?: string
   /** The week is being fetched: skeletons under the day headings. */
   loading?: boolean
-  answer?: Calendar.WeekResponse
+  answer?: WeekResponse
   activeKey?: string
   /** A decision is being carried out. */
   busy?: boolean
   /** The decision being carried out, once the wait is noticeable. */
-  pending?: Calendar.DecisionVerb
+  pending?: DecisionVerb
   /** True while fetching the week again, for the other calendars. */
   retrying?: boolean
   /** Said to screen readers once the week is there, such as the week a button moved to. */
@@ -47,7 +49,7 @@ const emit = defineEmits<{
   /** To another week; `key` for a shortcut, which moves focus to the range. */
   move: [move: Move, how: 'button' | 'key']
   activate: [key: string]
-  decide: [decision: Calendar.DecisionVerb]
+  decide: [decision: DecisionVerb]
   /** Opens the picker. */
   choose: []
   /** Fetches the week again, for the other calendars. */
@@ -61,7 +63,7 @@ const ready = computed(() => (loading ? undefined : answer))
 const active = computed(() => ready.value?.suggestions.find(entry => entry.key === activeKey))
 const status = computed(() => (loading ? 'Loading your week' : announcement))
 
-const notice = computed<CalendarView.Notice>(() => {
+const notice = computed<WeekNotice>(() => {
   const shown = ready.value
   if (!shown) {
     return { kind: 'none' }
@@ -80,7 +82,7 @@ const notice = computed<CalendarView.Notice>(() => {
     : { kind: 'none' }
 })
 
-function decide(decision: Calendar.DecisionVerb): void {
+function decide(decision: DecisionVerb): void {
   if (active.value && !busy) {
     emit('decide', decision)
   }

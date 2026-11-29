@@ -1,3 +1,6 @@
+import type { Evaluation, Facts } from './types'
+import type { InboxResponse, QueueItem, Thread } from '#shared/api/inbox'
+import type { Mailbox, ProviderThread } from '../mail/types'
 import type { mailboxProfiles, unreadMessages } from '../db/schema'
 import calendarTime from '#shared/utils/calendar-time'
 import type createDatabase from '../db/client'
@@ -14,7 +17,7 @@ import scoring from './score'
  * why each is shown. No request for the queue lists the mailbox.
  */
 
-type ScoredRow = typeof unreadMessages.$inferSelect & { facts: Ranking.Facts; score: number }
+type ScoredRow = typeof unreadMessages.$inferSelect & { facts: Facts; score: number }
 type Profile = typeof mailboxProfiles.$inferSelect
 
 interface Dependencies {
@@ -33,7 +36,7 @@ interface Request {
 /** A row and its thread, as loaded. */
 interface Loaded {
   row: ScoredRow
-  thread: Inbox.Thread
+  thread: Thread
 }
 
 /** A sync that ended this recently counts as fresh: what the index holds is the inbox. */
@@ -42,7 +45,7 @@ const FRESH_SYNC_MS = calendarTime.MILLISECONDS_PER_MINUTE
 const MAX_ROUNDS = 3
 
 /** The thread of an account as the app sees it: its id made unique across accounts. */
-function inAccount(thread: Mail.Thread, accountId: string): Inbox.Thread {
+function inAccount(thread: ProviderThread, accountId: string): Thread {
   return { ...thread, id: `${accountId}:${thread.id}`, accountId }
 }
 
@@ -66,10 +69,10 @@ function freshlySynced(
  */
 async function loadThreads(
   { db }: Dependencies,
-  mailboxes: readonly Mail.Mailbox[],
+  mailboxes: readonly Mailbox[],
   rows: readonly ScoredRow[],
 ): Promise<{ loaded: Loaded[]; dropped: number }> {
-  const threads = new Map<string, Inbox.Thread>()
+  const threads = new Map<string, Thread>()
   let dropped = 0
   await Promise.all(
     mailboxes.map(async ({ provider, connection }) => {
@@ -93,7 +96,7 @@ async function loadThreads(
   return { loaded, dropped }
 }
 
-function toItem(thread: Inbox.Thread, evaluation: Ranking.Evaluation): Inbox.QueueItem {
+function toItem(thread: Thread, evaluation: Evaluation): QueueItem {
   return {
     key: queueItemKey(thread),
     thread,
@@ -109,7 +112,7 @@ function itemsOf(
   { now, log }: Dependencies,
   loaded: readonly Loaded[],
   profiles: readonly Profile[],
-): Inbox.QueueItem[] {
+): QueueItem[] {
   const correspondents = new Map(
     profiles.map(profile => [profile.accountId, profile.correspondents]),
   )
@@ -139,7 +142,7 @@ function itemsOf(
  */
 async function loadBest(
   dependencies: Dependencies,
-  options: Request & { mailboxes: readonly Mail.Mailbox[]; accountIds: string[]; fresh: boolean },
+  options: Request & { mailboxes: readonly Mailbox[]; accountIds: string[]; fresh: boolean },
 ): Promise<Loaded[] | undefined> {
   const { mailboxes, accountIds, limit, start, fresh } = options
   let loaded: Loaded[] = []
@@ -167,10 +170,10 @@ async function loadBest(
  * minute. When every conversation named was read elsewhere, the index is asked again.
  */
 async function load(
-  mailboxes: readonly Mail.Mailbox[],
+  mailboxes: readonly Mailbox[],
   { limit, start }: Request,
   dependencies: Dependencies,
-): Promise<Inbox.InboxResponse> {
+): Promise<InboxResponse> {
   const { db } = dependencies
   const accountIds = mailboxLookup
     .requireMailboxes(mailboxes)

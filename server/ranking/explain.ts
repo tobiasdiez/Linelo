@@ -1,3 +1,6 @@
+import type { Evaluation, Factor, FactorName } from './types'
+import type { HandledSuggestion, Suggestion } from '#shared/api/inbox'
+
 /*
  * The "why shown" line, written from fixed sentences so nothing a sender wrote ends up in
  * Linelo's voice: the reason that moved the item most, then the next one of another
@@ -27,7 +30,7 @@ const LIST = 'A newsletter or mailing list.'
  * reading. Total, so a new factor needs a decision here. Time pressure says "needed soon"
  * only when it moved the item up (`sentenceOf`).
  */
-const FACTORS: Record<Ranking.FactorName, { group?: Group; sentence?: string }> = {
+const FACTORS: Record<FactorName, { group?: Group; sentence?: string }> = {
   flag: { group: 'flag', sentence: 'You flagged this in Outlook.' },
   asksMe: { group: 'asks', sentence: 'Reads like it asks you for an answer.' },
   asksNothing: { group: 'asks' },
@@ -62,7 +65,7 @@ interface Reason {
   sentence: string
 }
 
-function sentenceOf(entry: Ranking.Factor): string | undefined {
+function sentenceOf(entry: Factor): string | undefined {
   if (entry.name === 'timePressure') {
     // Only time pressure that moved the item up reads as "needed soon"
     return entry.points > 0 ? NEEDED_SOON : undefined
@@ -71,7 +74,7 @@ function sentenceOf(entry: Ranking.Factor): string | undefined {
 }
 
 /** One reason per group that has something to say, strongest first; the flag always leads. */
-function reasons(factors: readonly Ranking.Factor[]): Reason[] {
+function reasons(factors: readonly Factor[]): Reason[] {
   const byGroup = new Map<Group, { weight: number; best?: { points: number; sentence: string } }>()
   for (const entry of factors) {
     const { group } = FACTORS[entry.name]
@@ -106,7 +109,7 @@ function reasons(factors: readonly Ranking.Factor[]): Reason[] {
 }
 
 /** The "why shown" line: at most two sentences. */
-function whyShown(evaluation: Ranking.Evaluation): string {
+function whyShown(evaluation: Evaluation): string {
   const found = reasons(evaluation.factors).map(reason => reason.sentence)
   const [first] = found
   if (!first) {
@@ -119,13 +122,13 @@ function whyShown(evaluation: Ranking.Evaluation): string {
 }
 
 /** The fixed suggestion for bulk and automated mail. */
-const HANDLED_SUGGESTION: Inbox.HandledSuggestion = {
+const HANDLED_SUGGESTION: HandledSuggestion = {
   kind: 'handled',
   id: 'handled',
   label: 'Nothing to act on',
 }
 
-function suggestions(evaluation: Ranking.Evaluation): Inbox.Suggestion[] {
+function suggestions(evaluation: Evaluation): Suggestion[] {
   return evaluation.suggestHandled ? [HANDLED_SUGGESTION] : []
 }
 

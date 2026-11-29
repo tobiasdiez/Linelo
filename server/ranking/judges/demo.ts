@@ -1,3 +1,4 @@
+import type { Answers, Judge } from '../types'
 import createInboxFixtures from '#shared/data/inbox-fixtures'
 import frozen from './demo-answers.json'
 
@@ -8,10 +9,10 @@ import frozen from './demo-answers.json'
  * TypeSafe key and without a call.
  */
 
-const ANSWERS_BY_THREAD: Readonly<Record<string, Ranking.Answers>> = frozen.answers
+const ANSWERS_BY_THREAD: Readonly<Record<string, Answers>> = frozen.answers
 
 /** The judge of the demo mailbox, which knows the example messages by their subject. */
-function createDemoJudge(): Ranking.Judge {
+function createDemoJudge(): Judge {
   const bySubject = new Map(
     createInboxFixtures().flatMap(({ thread }) => {
       const answers = ANSWERS_BY_THREAD[thread.id]

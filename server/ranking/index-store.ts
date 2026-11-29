@@ -1,5 +1,7 @@
 import { and, desc, eq, gt, inArray, isNotNull, isNull, lt, lte, ne, or, sql } from 'drizzle-orm'
 import { mailboxProfiles, unreadMessages } from '../db/schema'
+import type { Facts } from './types'
+import type { ListedMessage } from '../mail/types'
 import chunks from '#shared/utils/chunks'
 import type createDatabase from '../db/client'
 
@@ -12,7 +14,7 @@ type Db = ReturnType<typeof createDatabase>['db']
 type Row = typeof unreadMessages.$inferSelect
 type Profile = typeof mailboxProfiles.$inferSelect
 /** A row that has been judged: it has facts and a score, so it can be shown. */
-type ScoredRow = Row & { facts: Ranking.Facts; score: number }
+type ScoredRow = Row & { facts: Facts; score: number }
 
 /** A judged row as the sync writes it: everything but the user's resolution and the timestamps. */
 type JudgedRow = Pick<
@@ -94,7 +96,7 @@ async function updateProfile(
 async function addListed(
   db: Db,
   accountId: string,
-  listed: readonly Mail.ListedMessage[],
+  listed: readonly ListedMessage[],
 ): Promise<void> {
   for (const part of chunks(listed, CHUNK)) {
     // eslint-disable-next-line eslint/no-await-in-loop

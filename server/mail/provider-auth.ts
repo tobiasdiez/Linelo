@@ -1,3 +1,4 @@
+import type { Connection } from './types'
 import MailError from './mail-error'
 
 /** The provider refused the access token. `providerAuth.withToken` then refreshes it once and tries again. */
@@ -14,7 +15,7 @@ class ProviderUnauthorizedError extends Error {
  * changed password, Conditional Access), the user has to sign in again.
  */
 async function withToken<Result>(
-  connection: Mail.Connection,
+  connection: Connection,
   call: (token: string) => Promise<Result>,
 ): Promise<Result> {
   try {

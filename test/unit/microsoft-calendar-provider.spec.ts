@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test'
+import type { EventContent } from '#server/calendar/types'
 import calendarTime from '#shared/utils/calendar-time'
 import createMicrosoftCalendarProvider from '#server/calendar/providers/microsoft'
 import fakeGraphs from './fake-graph'
@@ -608,7 +609,7 @@ describe('microsoft calendar provider: events and series', () => {
 })
 
 describe('microsoft calendar provider: writing the main calendar', () => {
-  const content: Calendar.EventContent = {
+  const content: EventContent = {
     subject: 'Build night',
     body: { contentType: 'html', content: '<p>Pizza</p>' },
     start: { dateTime: '2026-11-19T17:00:00', timeZone: 'UTC' },

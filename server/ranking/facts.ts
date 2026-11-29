@@ -1,10 +1,13 @@
+import type { AddressKey, Facts } from './types'
+import type { Envelope } from '../mail/types'
+import type { Participant } from '#shared/api/inbox'
 import participants from '#shared/utils/participants'
 import timeWordsIn from './time-words'
 
 /** What facts are taken relative to: whose mailbox it is, and the key for addresses. */
 interface Context {
-  owner: Inbox.Participant
-  key: Ranking.AddressKey
+  owner: Participant
+  key: AddressKey
 }
 
 /**
@@ -54,10 +57,10 @@ function localPartOf(address: string): string {
 
 /** How the message is addressed to its owner: alone in To, with others in To, in Cc, or not at all. */
 function addressing(
-  { to, cc }: Pick<Mail.Envelope, 'to' | 'cc'>,
-  owner: Inbox.Participant,
-): Ranking.Facts['addressing'] {
-  function isOwner(entry: Inbox.Participant): boolean {
+  { to, cc }: Pick<Envelope, 'to' | 'cc'>,
+  owner: Participant,
+): Facts['addressing'] {
+  function isOwner(entry: Participant): boolean {
     return participants.isSameAddress(entry, owner)
   }
   if (to.some(entry => isOwner(entry))) {
@@ -66,13 +69,13 @@ function addressing(
   return cc.some(entry => isOwner(entry)) ? 'cc' : 'none'
 }
 
-function sameOrganisation(from: Inbox.Participant, owner: Inbox.Participant): boolean {
+function sameOrganisation(from: Participant, owner: Participant): boolean {
   const domain = domainOf(from.email)
   return domain.length > 0 && domain === domainOf(owner.email) && !PUBLIC_DOMAINS.has(domain)
 }
 
 /** What the rules know about the message: no text, no address. */
-function factsOf(envelope: Mail.Envelope, { owner, key }: Context): Ranking.Facts {
+function factsOf(envelope: Envelope, { owner, key }: Context): Facts {
   const { from, marks } = envelope
   // The text where there is one; the preview otherwise
   const text = envelope.text || envelope.preview
@@ -89,7 +92,7 @@ function factsOf(envelope: Mail.Envelope, { owner, key }: Context): Ranking.Fact
 }
 
 /** Tells facts made with another key or of another version apart (`mailbox_profiles.factsCheck`). */
-function factsCheck(key: Ranking.AddressKey): string {
+function factsCheck(key: AddressKey): string {
   return `${key.check}/${FACTS_VERSION}`
 }
 

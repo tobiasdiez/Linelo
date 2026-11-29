@@ -2,6 +2,8 @@
 import InboxScreen from '~/components/inbox/InboxScreen.vue'
 import InboxStatus from '~/components/inbox/InboxStatus.vue'
 import InboxZero from '~/components/inbox/InboxZero.vue'
+import type { QueueItem } from '#shared/api/inbox'
+import type { TerminalAction } from '#shared/utils/decision-queue'
 import actionFeedback from '~/data/action-feedback'
 
 type ToastAction = NonNullable<Parameters<ReturnType<typeof useToast>['add']>[0]['actions']>[number]
@@ -29,7 +31,7 @@ watch(
   { flush: 'post' },
 )
 
-async function onUndo(item: Inbox.QueueItem): Promise<void> {
+async function onUndo(item: QueueItem): Promise<void> {
   try {
     await undo(item.key)
   } catch (error) {
@@ -38,7 +40,7 @@ async function onUndo(item: Inbox.QueueItem): Promise<void> {
   }
 }
 
-function undoAction(item: Inbox.QueueItem): ToastAction {
+function undoAction(item: QueueItem): ToastAction {
   return {
     label: 'Undo',
     onClick: () => {
@@ -47,7 +49,7 @@ function undoAction(item: Inbox.QueueItem): ToastAction {
   }
 }
 
-async function onResolve(action: Inbox.TerminalAction): Promise<void> {
+async function onResolve(action: TerminalAction): Promise<void> {
   const item = current.value
   if (!item) {
     return

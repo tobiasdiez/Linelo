@@ -1,10 +1,12 @@
 import { describe, expect, it, onTestFinished, vi } from 'vite-plus/test'
+import type { QueueItem } from '#shared/api/inbox'
+import type { TerminalAction } from '#shared/utils/decision-queue'
 import fakeInbox from './fake-inbox-api'
 import inboxBuilders from '~/data/inbox-builders'
 
 const { participant, queueItem } = inboxBuilders
 const lena = participant('Lena Hartmann')
-const reply: Inbox.TerminalAction = {
+const reply: TerminalAction = {
   kind: 'reply',
   body: 'Thursday works.',
   to: [lena],
@@ -192,7 +194,7 @@ describe('inbox queue', () => {
     expect.hasAssertions()
 
     const { queue, api } = freshQueue()
-    const gate = Promise.withResolvers<Inbox.QueueItem[]>()
+    const gate = Promise.withResolvers<QueueItem[]>()
     api.inbox.answer = () => gate.promise
     const refilling = queue.refill()
     await vi.waitFor(() => expect(api.inboxLimits()).toStrictEqual([String(REFILL_PAGE)]))
@@ -225,7 +227,7 @@ describe('inbox queue', () => {
     expect.hasAssertions()
 
     const { queue, api } = freshQueue()
-    const gate = Promise.withResolvers<Inbox.QueueItem[]>()
+    const gate = Promise.withResolvers<QueueItem[]>()
     api.inbox.answer = () => gate.promise
     const refilling = queue.refill()
     await vi.waitFor(() => expect(api.inboxLimits()).toStrictEqual([String(REFILL_PAGE)]))

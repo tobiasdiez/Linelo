@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { CalendarSuggestion, DecisionVerb, WeekEvent } from '#shared/api/calendar'
 import DayGroup from './DayGroup.vue'
 import calendarTime from '#shared/utils/calendar-time'
 import groupWeek from '~/utils/week-days'
@@ -19,8 +20,8 @@ const {
 } = defineProps<{
   /** The Monday of the week; unknown before the browser chose it, as while rendering on the server. */
   monday?: string
-  events?: readonly Calendar.CalendarEvent[]
-  suggestions?: readonly Calendar.Suggestion[]
+  events?: readonly WeekEvent[]
+  suggestions?: readonly CalendarSuggestion[]
   timeZone?: string
   /** Today's date in the zone: marked, and never collapsed. */
   today?: string
@@ -28,12 +29,12 @@ const {
   /** Skeleton rows under the day headings while the week is fetched. */
   loading?: boolean
   busy?: boolean
-  pending?: Calendar.DecisionVerb
+  pending?: DecisionVerb
 }>()
 
 const emit = defineEmits<{
   activate: [key: string]
-  decide: [decision: Calendar.DecisionVerb]
+  decide: [decision: DecisionVerb]
 }>()
 
 /** The days to show, once the week, the zone and its answer are there. */

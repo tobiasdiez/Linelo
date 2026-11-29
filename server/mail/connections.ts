@@ -1,3 +1,5 @@
+import type { CalendarAccount, CalendarProvider } from '../calendar/types'
+import type { Connection, MailProvider, Mailbox, TokenSource } from './types'
 import { accounts, users } from '../db/schema'
 import { asc, eq } from 'drizzle-orm'
 import type createDatabase from '../db/client'
@@ -6,7 +8,7 @@ interface Dependencies<Provider> {
   db: ReturnType<typeof createDatabase>['db']
   /** Adapters by provider id. */
   providers: Readonly<Record<string, Provider>>
-  tokens: Mail.TokenSource
+  tokens: TokenSource
 }
 
 interface AccountRow {
@@ -55,7 +57,7 @@ function accountRows(
 }
 
 /** The account as adapters see it: its address, and its tokens. */
-function connectionOf(row: AccountRow, userId: string, tokens: Mail.TokenSource): Mail.Connection {
+function connectionOf(row: AccountRow, userId: string, tokens: TokenSource): Connection {
   const address = {
     name: row.mailboxName ?? row.userName,
     email: row.mailboxAddress ?? row.userEmail,
@@ -72,9 +74,9 @@ function connectionOf(row: AccountRow, userId: string, tokens: Mail.TokenSource)
  * granted scopes include mail access (an account used only to sign in is not a mailbox).
  */
 async function loadMailboxes(
-  { db, providers, tokens }: Dependencies<Mail.Provider>,
+  { db, providers, tokens }: Dependencies<MailProvider>,
   userId: string,
-): Promise<Mail.Mailbox[]> {
+): Promise<Mailbox[]> {
   const rows = await accountRows(db, userId)
   return rows.flatMap(row => {
     const provider = providers[row.providerId]
@@ -91,9 +93,9 @@ async function loadMailboxes(
  * access later (Better Auth only rewrites them when linking), so Graph decides, with a 403.
  */
 async function loadCalendarAccounts(
-  { db, providers, tokens }: Dependencies<Calendar.Provider>,
+  { db, providers, tokens }: Dependencies<CalendarProvider>,
   userId: string,
-): Promise<Calendar.Account[]> {
+): Promise<CalendarAccount[]> {
   const rows = await accountRows(db, userId)
   return rows.flatMap(row => {
     const provider = providers[row.providerId]

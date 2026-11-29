@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { CalendarSuggestion, DecisionVerb } from '#shared/api/calendar'
 import DecisionButtons from './DecisionButtons.vue'
 import formatEventTime from '~/utils/format-event-time'
 
@@ -9,14 +10,14 @@ const {
   pending = undefined,
 } = defineProps<{
   /** The active suggestion; no bar without one. */
-  suggestion?: Calendar.Suggestion
+  suggestion?: CalendarSuggestion
   timeZone: string
   busy?: boolean
-  pending?: Calendar.DecisionVerb
+  pending?: DecisionVerb
 }>()
 
 const emit = defineEmits<{
-  decide: [decision: Calendar.DecisionVerb]
+  decide: [decision: DecisionVerb]
 }>()
 
 /** "every week on Wednesday · Wed 18:00 – 19:00", or the time alone. */

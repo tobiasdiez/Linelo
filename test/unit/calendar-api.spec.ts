@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vite-plus/test'
+import type { CalendarContext } from '#server/calendar/types'
 import MailError from '#server/mail/mail-error'
 import calendarApi from '#server/calendar/api'
 import calendarFakes from './calendar-fakes'
@@ -37,7 +38,7 @@ function idOf(answer: Awaited<ReturnType<typeof calendarApi.week>>): string {
 describe('calendar api', () => {
   it('answers 401 when signed out, before reading anything', async () => {
     expect.hasAssertions()
-    const context = vi.fn<() => Promise<Calendar.Context>>()
+    const context = vi.fn<() => Promise<CalendarContext>>()
     // Broken JSON would be a 400, but only for someone signed in
     const readBody = vi.fn<() => Promise<unknown>>(async () => {
       throw new Error('Invalid JSON')

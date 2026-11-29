@@ -33,7 +33,14 @@ Vue:
 
 Types:
 
-- Reusable TypeScript types and utilities belong in `app/types` (for frontend) or `shared/types` (used by both frontend and backend).
+- Types are named exports of ordinary modules (`export interface …`), imported with `import type { … }`. There are no global type namespaces.
+- Place a type by where it is used:
+  - on the wire: `shared/api` (`inbox.ts`, `calendar.ts`, `me.ts`, `error.ts`), with the requests, responses, error reasons and the domain types they carry;
+  - only on the server: a `types.ts` next to its code, such as `server/mail/types.ts`;
+  - only in the app: `app/types`.
+- A type that belongs to one module, such as a util's state or a guard's result, is exported by that module.
+- `shared` imports nothing from `server` or `app`, and `app` imports nothing from `server`; lint enforces both.
+- Reusable utilities belong in `app/utils` (for frontend) or `shared/utils` (used by both frontend and backend).
 - Component-specific types should be colocated in the same file as the component.
 
 <!--VITE PLUS START-->

@@ -1,3 +1,4 @@
+import type { Participant } from '#shared/api/inbox'
 import emailAddress from '#shared/utils/email-address'
 import participants from '#shared/utils/participants'
 
@@ -16,10 +17,7 @@ const DOTTED_DOMAIN = /@[^@.]+(?:\.[^@.]+)+$/
  * Stricter than the server (`emailAddress.isPlausible`): a typed address needs a
  * dotted domain, which catches `name@company` typed in a hurry.
  */
-function parseRecipient(
-  text: string,
-  known: readonly Inbox.Participant[] = [],
-): Inbox.Participant | undefined {
+function parseRecipient(text: string, known: readonly Participant[] = []): Participant | undefined {
   const trimmed = text.trim()
   const named = NAMED_ADDRESS.exec(trimmed)?.groups
   const email = (named?.address ?? trimmed).trim()

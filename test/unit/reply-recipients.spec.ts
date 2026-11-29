@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test'
+import type { Participant } from '#shared/api/inbox'
 import inboxBuilders from '~/data/inbox-builders'
 import participants from '#shared/utils/participants'
 import replyAllRecipients from '#shared/utils/reply-all-recipients'
@@ -8,7 +9,7 @@ const lena = participant('Lena Hartmann')
 const priya = participant('Priya Nair')
 const marco = participant('Marco Bellini')
 
-function emails(list: Inbox.Participant[]): string[] {
+function emails(list: Participant[]): string[] {
   return list.map(entry => entry.email)
 }
 

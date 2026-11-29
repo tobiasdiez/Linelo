@@ -1,3 +1,5 @@
+import type { DecisionVerb } from '#shared/api/calendar'
+
 /** The two decisions on a suggestion, in display order, with their keys and labels. */
 const calendarDecisionActions = [
   {
@@ -16,7 +18,7 @@ const calendarDecisionActions = [
     labelFor: (title: string) => `Not for me: ${title}`,
   },
 ] as const satisfies readonly {
-  verb: Calendar.DecisionVerb
+  verb: DecisionVerb
   label: string
   key: string
   primary: boolean

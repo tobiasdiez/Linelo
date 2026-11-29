@@ -1,3 +1,5 @@
+import type { Mailbox } from '../mail/types'
+import type { Validated } from '#shared/utils/guards'
 import actionRequest from '../mail/action-request'
 import mail from './mail'
 import requireUser from './require-user'
@@ -11,8 +13,8 @@ import requireUser from './require-user'
  * `run` resolves to, or 204 when that is nothing.
  */
 function defineMailAction<Request, Answer>(
-  validate: (body: unknown) => Inbox.Validated<Request>,
-  run: (mailboxes: readonly Mail.Mailbox[], request: Request) => Promise<Answer>,
+  validate: (body: unknown) => Validated<Request>,
+  run: (mailboxes: readonly Mailbox[], request: Request) => Promise<Answer>,
 ) {
   return defineEventHandler(async event => {
     const refused = actionRequest.refusal(event.headers)
@@ -21,9 +23,7 @@ function defineMailAction<Request, Answer>(
     }
     const user = await requireUser(event.headers)
     const parsed = actionRequest.parseBody(await readRawBody(event))
-    const validated: Inbox.Validated<Request> = parsed
-      ? validate(parsed.body)
-      : { field: 'request' }
+    const validated: Validated<Request> = parsed ? validate(parsed.body) : { field: 'request' }
     const { value: request, field } = validated
     if (!request) {
       throw createError({ statusCode: 400, statusMessage: 'Invalid request', data: { field } })

@@ -1,5 +1,6 @@
 import * as schema from '#server/db/schema'
 import { describe, expect, it, vi } from 'vite-plus/test'
+import type { TokenSource } from '#server/mail/types'
 import calendarFakes from './calendar-fakes'
 import loadContext from '#server/calendar/context'
 import testDatabase from './test-database'
@@ -15,8 +16,8 @@ async function setupContext() {
   if (!user) {
     throw new Error('User was not created')
   }
-  const tokens: Mail.TokenSource = {
-    accessToken: vi.fn<Mail.TokenSource['accessToken']>(async () => 'stored'),
+  const tokens: TokenSource = {
+    accessToken: vi.fn<TokenSource['accessToken']>(async () => 'stored'),
   }
   const { provider } = calendarFakes.fakeProvider()
   const dependencies = { db: database.db, providers: { microsoft: provider }, tokens }

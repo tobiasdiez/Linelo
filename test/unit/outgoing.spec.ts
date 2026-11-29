@@ -1,18 +1,19 @@
+import type { ForwardRequest, Participant, ReplyRequest } from '#shared/api/inbox'
 import { describe, expect, it, vi } from 'vite-plus/test'
 import MailError from '#server/mail/mail-error'
 import emailAddress from '#shared/utils/email-address'
 import mailFakes from './mail-fakes'
 import outgoing from '#server/mail/outgoing'
 
-const lena: Inbox.Participant = { name: 'Lena Hartmann', email: 'lena@northwind.co' }
-const priya: Inbox.Participant = { name: 'Priya Nair', email: 'priya@northwind.co' }
-const jonas: Inbox.Participant = { name: 'Jonas Weber', email: 'jonas@northwind.co' }
+const lena: Participant = { name: 'Lena Hartmann', email: 'lena@northwind.co' }
+const priya: Participant = { name: 'Priya Nair', email: 'priya@northwind.co' }
+const jonas: Participant = { name: 'Jonas Weber', email: 'jonas@northwind.co' }
 const MAX_TEXT = 100_000
 const MAX_RECIPIENTS = 500
 const MAX_MARK_AS_READ = 100
 const tooLong = 'x'.repeat(emailAddress.maxLength + 1)
 
-const replyRequest: Inbox.ReplyRequest = {
+const replyRequest: ReplyRequest = {
   accountId: 'office',
   messageId: 'm3',
   body: 'Thursday works.\n\nMara',
@@ -21,7 +22,7 @@ const replyRequest: Inbox.ReplyRequest = {
   markAsRead: ['m2', 'm3'],
 }
 
-const forwardRequest: Inbox.ForwardRequest = {
+const forwardRequest: ForwardRequest = {
   accountId: 'office',
   messageId: 'm3',
   to: [jonas],
@@ -29,7 +30,7 @@ const forwardRequest: Inbox.ForwardRequest = {
   markAsRead: ['m3'],
 }
 
-function people(count: number): Inbox.Participant[] {
+function people(count: number): Participant[] {
   return Array.from({ length: count }, (_, index) => ({
     name: `Person ${index}`,
     email: `person-${index}@northwind.co`,

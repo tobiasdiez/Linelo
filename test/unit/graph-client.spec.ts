@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vite-plus/test'
+import type { GraphRefusal } from '#server/microsoft/types'
 import MailError from '#server/mail/mail-error'
 import fakeGraphs from './fake-graph'
 import graphClient from '#server/microsoft/graph-client'
@@ -100,7 +101,7 @@ describe('graph client', () => {
       async () => new Response(undefined, { status: httpStatus.forbidden }),
     )
     const graph = graphClient.create({ fetch })
-    const failure = vi.fn<(status: number, refusal: Graph.Refusal) => Error>(
+    const failure = vi.fn<(status: number, refusal: GraphRefusal) => Error>(
       status => new MailError('consent', `Refused (${status})`),
     )
 

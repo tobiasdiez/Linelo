@@ -1,7 +1,18 @@
+import type { BatchRequest, BatchResponse, GraphCaller, GraphClient } from '../../microsoft/types'
+import type { CalendarEvent, TimeRange } from '#shared/api/calendar'
+import type {
+  CalendarProvider,
+  EventContent,
+  ProviderCalendar,
+  Series,
+  SourceReader,
+} from '../types'
 import type {
   Calendar as GraphCalendar,
   Event as GraphEvent,
 } from '@microsoft/microsoft-graph-types'
+import type { Connection } from '../../mail/types'
+import type { Gone } from '#shared/utils/is-gone'
 import MailError from '../../mail/mail-error'
 import calendarTime from '#shared/utils/calendar-time'
 import graphClient from '../../microsoft/graph-client'
@@ -54,7 +65,7 @@ const SERIES_FIELDS: readonly (keyof GraphEvent)[] = [
 ]
 const CALENDAR_FIELDS: readonly (keyof GraphCalendar)[] = ['id', 'name', 'isDefaultCalendar']
 
-type Dependencies = ({ graph: Graph.Client } | { fetch: typeof fetch; timeoutMs?: number }) & {
+type Dependencies = ({ graph: GraphClient } | { fetch: typeof fetch; timeoutMs?: number }) & {
   /** The clock, for the next occurrence of a series. */
   now?: () => Date
 }
@@ -62,8 +73,8 @@ type Dependencies = ({ graph: Graph.Client } | { fetch: typeof fetch; timeoutMs?
 /** A calendar view waiting to be sent with the others of the same tick, in one batch. */
 interface PendingView {
   calendarPath: string
-  range: Calendar.Range
-  resolve: (events: Calendar.Event[]) => void
+  range: TimeRange
+  resolve: (events: CalendarEvent[]) => void
   reject: (error: unknown) => void
 }
 
@@ -82,7 +93,7 @@ function failure(status: number | undefined, what: string): Error {
 }
 
 /** Throws for a failed response inside a batch: 401 to refresh the token, 403 as consent, else unavailable. */
-function checked(response: Graph.BatchResponse | undefined, what: string): Graph.BatchResponse {
+function checked(response: BatchResponse | undefined, what: string): BatchResponse {
   assertAuthorized(response)
   if (!response || !httpStatus.isSuccess(response.status)) {
     throw failure(response?.status, what)
@@ -111,7 +122,7 @@ function viewUrl({
   })}`
 }
 
-function getRequest(id: string, url: string, prefer = IMMUTABLE_IDS): Graph.BatchRequest {
+function getRequest(id: string, url: string, prefer = IMMUTABLE_IDS): BatchRequest {
   return { id, method: 'GET', url, headers: { Prefer: prefer } }
 }
 
@@ -120,7 +131,7 @@ function inZone(zone: string): string {
 }
 
 /** The body Graph gets for a copy: a personal appointment, no attendees, busy, Outlook's default reminder. */
-function graphContent(content: Partial<Calendar.EventContent>): Record<string, unknown> {
+function graphContent(content: Partial<EventContent>): Record<string, unknown> {
   const { location, ...rest } = content
   return {
     ...rest,
@@ -130,8 +141,8 @@ function graphContent(content: Partial<Calendar.EventContent>): Record<string, u
 
 /** Calls with the account's token, refreshed once when Graph refuses it. */
 function withCaller<Result>(
-  connection: Mail.Connection,
-  call: (caller: Graph.Caller) => Promise<Result>,
+  connection: Connection,
+  call: (caller: GraphCaller) => Promise<Result>,
 ): Promise<Result> {
   return providerAuth.withToken(connection, token =>
     call({ accountId: connection.account.id, token }),
@@ -139,16 +150,16 @@ function withCaller<Result>(
 }
 
 /** Creates the Microsoft Graph calendar provider. */
-function createMicrosoftCalendarProvider(dependencies: Dependencies): Calendar.Provider {
+function createMicrosoftCalendarProvider(dependencies: Dependencies): CalendarProvider {
   const graph = 'graph' in dependencies ? dependencies.graph : graphClient.create(dependencies)
   const now = dependencies.now ?? (() => new Date())
   /** Views asked for in the current tick, per account: sent together in one batch. */
-  const pendingViews = new Map<string, { connection: Mail.Connection; views: PendingView[] }>()
+  const pendingViews = new Map<string, { connection: Connection; views: PendingView[] }>()
 
   /** The events of a view response, with its further pages. */
   async function viewEntries(
-    caller: Graph.Caller,
-    response: Graph.BatchResponse | undefined,
+    caller: GraphCaller,
+    response: BatchResponse | undefined,
   ): Promise<unknown[]> {
     const { body } = checked(response, 'read a calendar')
     const entries = graphClient.values(body)
@@ -166,10 +177,7 @@ function createMicrosoftCalendarProvider(dependencies: Dependencies): Calendar.P
   }
 
   /** Sends the views of one account in one batch; each view resolves or fails on its own. */
-  async function sendViews(
-    connection: Mail.Connection,
-    views: readonly PendingView[],
-  ): Promise<void> {
+  async function sendViews(connection: Connection, views: readonly PendingView[]): Promise<void> {
     const requests = views.map((entry, index) => getRequest(`view-${index}`, viewUrl(entry)))
     try {
       const outcomes = await withCaller(connection, async caller => {
@@ -212,10 +220,10 @@ function createMicrosoftCalendarProvider(dependencies: Dependencies): Calendar.P
    * together, one batch per account: the main calendar and every source of the week at once.
    */
   function readView(
-    connection: Mail.Connection,
+    connection: Connection,
     path: string,
-    range: Calendar.Range,
-  ): Promise<Calendar.Event[]> {
+    range: TimeRange,
+  ): Promise<CalendarEvent[]> {
     return new Promise((resolve, reject) => {
       const accountId = connection.account.id
       let pending = pendingViews.get(accountId)
@@ -234,17 +242,17 @@ function createMicrosoftCalendarProvider(dependencies: Dependencies): Calendar.P
 
   /** Reads events by id in one batch; a 404 is `gone`. */
   async function eventsById<Parsed>(
-    connection: Mail.Connection,
+    connection: Connection,
     urls: readonly { id: string; url: string }[],
     parse: (body: unknown) => Parsed | undefined,
-  ): Promise<(Parsed | Calendar.Gone)[]> {
+  ): Promise<(Parsed | Gone)[]> {
     if (urls.length === 0) {
       return []
     }
     const requests = urls.map(({ url }, index) => getRequest(`event-${index}`, url))
     return withCaller(connection, async caller => {
       const responses = await graph.batch(caller, requests)
-      const found: (Parsed | Calendar.Gone)[] = []
+      const found: (Parsed | Gone)[] = []
       for (const [index, { id }] of urls.entries()) {
         const response = responses.get(`event-${index}`)
         if (response?.status === httpStatus.notFound) {
@@ -261,7 +269,7 @@ function createMicrosoftCalendarProvider(dependencies: Dependencies): Calendar.P
   }
 
   async function seriesMasters(
-    connection: Mail.Connection,
+    connection: Connection,
     base: string,
     ids: readonly string[],
   ): Promise<GraphEvent[]> {
@@ -275,9 +283,9 @@ function createMicrosoftCalendarProvider(dependencies: Dependencies): Calendar.P
 
   /** Per series: its own start and end, and its next occurrences, both in the series' zone. */
   async function zonedTimings(
-    connection: Mail.Connection,
+    connection: Connection,
     base: string,
-    series: readonly Calendar.Series[],
+    series: readonly Series[],
   ): Promise<Map<string, { master: unknown; next: GraphEvent | undefined }>> {
     const from = now()
     const until = new Date(
@@ -313,10 +321,10 @@ function createMicrosoftCalendarProvider(dependencies: Dependencies): Calendar.P
     })
   }
 
-  function reader(connection: Mail.Connection, calendarId: string): Calendar.SourceReader {
+  function reader(connection: Connection, calendarId: string): SourceReader {
     const base = calendarPath(calendarId)
 
-    async function getSeries(ids: readonly string[]): Promise<Calendar.Series[]> {
+    async function getSeries(ids: readonly string[]): Promise<Series[]> {
       const masters = await seriesMasters(connection, base, ids)
       return masters
         .map(master => microsoftEvents.parseSeries(master))
@@ -356,7 +364,7 @@ function createMicrosoftCalendarProvider(dependencies: Dependencies): Calendar.P
     }
   }
 
-  async function listCalendars(connection: Mail.Connection): Promise<Calendar.ProviderCalendar[]> {
+  async function listCalendars(connection: Connection): Promise<ProviderCalendar[]> {
     const entries = await withCaller(connection, caller =>
       graph.list(caller, `/me/calendars?$select=${CALENDAR_FIELDS.join(',')}`, {
         headers: { Prefer: IMMUTABLE_IDS },
@@ -379,10 +387,10 @@ function createMicrosoftCalendarProvider(dependencies: Dependencies): Calendar.P
   }
 
   async function createEvent(
-    connection: Mail.Connection,
-    content: Calendar.EventContent,
+    connection: Connection,
+    content: EventContent,
     transactionId: string,
-  ): Promise<{ id: string; version: string | null; event?: Calendar.Event }> {
+  ): Promise<{ id: string; version: string | null; event?: CalendarEvent }> {
     const body = await withCaller(connection, caller =>
       graph.request(caller, '/me/calendar/events', {
         method: 'POST',
@@ -403,9 +411,9 @@ function createMicrosoftCalendarProvider(dependencies: Dependencies): Calendar.P
   }
 
   async function updateEvent(
-    connection: Mail.Connection,
+    connection: Connection,
     eventId: string,
-    content: Partial<Calendar.EventContent>,
+    content: Partial<EventContent>,
   ): Promise<{ version: string | null }> {
     const body = await withCaller(connection, caller =>
       graph.request(caller, eventPath('/me', eventId), {
@@ -421,7 +429,7 @@ function createMicrosoftCalendarProvider(dependencies: Dependencies): Calendar.P
     return { version: version ?? null }
   }
 
-  async function deleteEvent(connection: Mail.Connection, eventId: string): Promise<void> {
+  async function deleteEvent(connection: Connection, eventId: string): Promise<void> {
     const { status } = await withCaller(connection, caller =>
       graph.send(caller, eventPath('/me', eventId), {
         method: 'DELETE',
@@ -435,7 +443,7 @@ function createMicrosoftCalendarProvider(dependencies: Dependencies): Calendar.P
   }
 
   async function findOccurrence(
-    connection: Mail.Connection,
+    connection: Connection,
     { seriesId, date, timeZone }: { seriesId: string; date: string; timeZone: string },
   ): Promise<string | undefined> {
     // A day either side in UTC, then the occurrence whose local start falls on the date

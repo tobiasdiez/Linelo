@@ -1,3 +1,6 @@
+import type { AddressKey, Correspondents } from './types'
+import type { Mailbox, SentEnvelope } from '../mail/types'
+import type { Participant } from '#shared/api/inbox'
 import participants from '#shared/utils/participants'
 
 /** How many of the newest sent messages are scanned. */
@@ -8,10 +11,10 @@ const SENT_SCAN_SIZE = 500
  * counted once per message, by its keyed hash. The owner's own address is left out.
  */
 function correspondentsOf(
-  sent: readonly Mail.SentEnvelope[],
-  { owner, key }: { owner: Inbox.Participant; key: Ranking.AddressKey },
-): Ranking.Correspondents {
-  const correspondents: Ranking.Correspondents = {}
+  sent: readonly SentEnvelope[],
+  { owner, key }: { owner: Participant; key: AddressKey },
+): Correspondents {
+  const correspondents: Correspondents = {}
   for (const { to, cc, sentAt } of sent) {
     const recipients = participants
       .unique([...to, ...cc], [owner])
@@ -30,10 +33,7 @@ function correspondentsOf(
 }
 
 /** Scans Sent Items of the mailbox: its newest 500 messages, in one request. */
-async function scan(
-  { provider, connection }: Mail.Mailbox,
-  key: Ranking.AddressKey,
-): Promise<Ranking.Correspondents> {
+async function scan({ provider, connection }: Mailbox, key: AddressKey): Promise<Correspondents> {
   const sent = await provider.listSent(connection, { limit: SENT_SCAN_SIZE })
   return correspondentsOf(sent, { owner: connection.account.address, key })
 }

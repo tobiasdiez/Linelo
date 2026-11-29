@@ -1,14 +1,17 @@
 import { describe, expect, it } from 'vite-plus/test'
+import type { Envelope } from '#server/mail/types'
+import type { Facts } from '#server/ranking/types'
+import type { Participant } from '#shared/api/inbox'
 import facts from '#server/ranking/facts'
 import mailboxOwner from '#shared/data/mailbox-owner'
 import rankingFakes from './ranking-fakes'
 
 const { envelope, key, lena } = rankingFakes
-const priya: Inbox.Participant = { name: 'Priya Nair', email: 'priya.nair@northwind.co' }
-const jonas: Inbox.Participant = { name: 'Jonas Weber', email: 'jonas.weber@northwind.co' }
+const priya: Participant = { name: 'Priya Nair', email: 'priya.nair@northwind.co' }
+const jonas: Participant = { name: 'Jonas Weber', email: 'jonas.weber@northwind.co' }
 const LONG_TEXT = 1501
 
-function factsOf(overrides: Partial<Mail.Envelope> = {}, owner = mailboxOwner): Ranking.Facts {
+function factsOf(overrides: Partial<Envelope> = {}, owner = mailboxOwner): Facts {
   return facts.of(envelope('m1', overrides), { owner, key })
 }
 
@@ -25,7 +28,7 @@ describe('ranking: facts', () => {
     ['withOthers', { to: [priya, { ...mailboxOwner, email: 'MARA.Lindqvist@northwind.co' }] }],
     ['cc', { to: [priya], cc: [mailboxOwner] }],
     ['none', { to: [priya], cc: [jonas] }],
-  ] satisfies [Ranking.Facts['addressing'], Partial<Mail.Envelope>][])(
+  ] satisfies [Facts['addressing'], Partial<Envelope>][])(
     'tells how the mail is addressed: %s',
     (addressing, overrides) => {
       expect(factsOf(overrides).addressing).toBe(addressing)
@@ -68,7 +71,7 @@ describe('ranking: facts', () => {
     ['the preview when there is no text', { text: '', preview: 'Needed ASAP.' }, 'now'],
     ['no time words', { text: 'Staging is back up after this morning.' }, 'none'],
     ['parts of words only', { text: 'Todays notes, sundays, fristlos.' }, 'none'],
-  ] satisfies [string, Partial<Mail.Envelope>, Ranking.Facts['timeWords']][])(
+  ] satisfies [string, Partial<Envelope>, Facts['timeWords']][])(
     'finds time words: %s',
     (_, overrides, expected) => {
       expect(factsOf(overrides).timeWords).toBe(expected)

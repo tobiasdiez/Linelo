@@ -1,11 +1,13 @@
+import type { CalendarContext, CalendarProvider } from './types'
+import type { TokenSource } from '../mail/types'
 import connections from '../mail/connections'
 import readers from './readers'
 
 interface Dependencies {
-  db: Calendar.Context['db']
+  db: CalendarContext['db']
   /** Calendar adapters by provider id. */
-  providers: Readonly<Record<string, Calendar.Provider>>
-  tokens: Mail.TokenSource
+  providers: Readonly<Record<string, CalendarProvider>>
+  tokens: TokenSource
 }
 
 /**
@@ -15,7 +17,7 @@ interface Dependencies {
 async function loadContext(
   { db, providers, tokens }: Dependencies,
   { userId, now }: { userId: string; now: Date },
-): Promise<Calendar.Context> {
+): Promise<CalendarContext> {
   const accounts = await connections.loadCalendarAccounts({ db, providers, tokens }, userId)
   return { db, accounts, main: readers.mainAccount(accounts), now }
 }

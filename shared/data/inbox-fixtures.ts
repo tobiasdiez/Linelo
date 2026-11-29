@@ -1,3 +1,4 @@
+import type { Participant, QueueItem } from '../api/inbox'
 import fixtureAccount from './fixture-account'
 import mara from './mailbox-owner'
 import queueItemKey from '../utils/queue-item-key'
@@ -6,7 +7,7 @@ const MILLISECONDS_PER_MINUTE = 60_000
 const MINUTES_PER_HOUR = 60
 const HOURS_PER_DAY = 24
 
-function withKey(item: Omit<Inbox.QueueItem, 'key'>): Inbox.QueueItem {
+function withKey(item: Omit<QueueItem, 'key'>): QueueItem {
   return { key: queueItemKey(item.thread), ...item }
 }
 
@@ -16,16 +17,16 @@ interface TimeAgo {
   minutes?: number
 }
 
-const lena: Inbox.Participant = { name: 'Lena Hartmann', email: 'lena.hartmann@northwind.co' }
-const priya: Inbox.Participant = { name: 'Priya Nair', email: 'priya.nair@northwind.co' }
-const marco: Inbox.Participant = { name: 'Marco Bellini', email: 'marco.bellini@northwind.co' }
-const jonas: Inbox.Participant = { name: 'Jonas Weber', email: 'jonas.weber@northwind.co' }
-const newsletter: Inbox.Participant = {
+const lena: Participant = { name: 'Lena Hartmann', email: 'lena.hartmann@northwind.co' }
+const priya: Participant = { name: 'Priya Nair', email: 'priya.nair@northwind.co' }
+const marco: Participant = { name: 'Marco Bellini', email: 'marco.bellini@northwind.co' }
+const jonas: Participant = { name: 'Jonas Weber', email: 'jonas.weber@northwind.co' }
+const newsletter: Participant = {
   name: 'Operator Weekly',
   email: 'hello@operatorweekly.com',
 }
 
-function vendorReview(ago: (offset: TimeAgo) => string): Inbox.QueueItem {
+function vendorReview(ago: (offset: TimeAgo) => string): QueueItem {
   return withKey({
     thread: {
       id: 'thread-vendor-review',
@@ -100,7 +101,7 @@ function vendorReview(ago: (offset: TimeAgo) => string): Inbox.QueueItem {
   })
 }
 
-function offsiteVenue(ago: (offset: TimeAgo) => string): Inbox.QueueItem {
+function offsiteVenue(ago: (offset: TimeAgo) => string): QueueItem {
   return withKey({
     thread: {
       id: 'thread-offsite-venue',
@@ -165,7 +166,7 @@ function offsiteVenue(ago: (offset: TimeAgo) => string): Inbox.QueueItem {
   })
 }
 
-function stagingUpdate(ago: (offset: TimeAgo) => string): Inbox.QueueItem {
+function stagingUpdate(ago: (offset: TimeAgo) => string): QueueItem {
   return withKey({
     thread: {
       id: 'thread-staging',
@@ -200,7 +201,7 @@ function stagingUpdate(ago: (offset: TimeAgo) => string): Inbox.QueueItem {
   })
 }
 
-function migrationPlan(ago: (offset: TimeAgo) => string): Inbox.QueueItem {
+function migrationPlan(ago: (offset: TimeAgo) => string): QueueItem {
   return withKey({
     thread: {
       id: 'thread-migration-plan',
@@ -284,7 +285,7 @@ function migrationPlan(ago: (offset: TimeAgo) => string): Inbox.QueueItem {
   })
 }
 
-function newsletterIssue(ago: (offset: TimeAgo) => string): Inbox.QueueItem {
+function newsletterIssue(ago: (offset: TimeAgo) => string): QueueItem {
   return withKey({
     thread: {
       id: 'thread-newsletter',
@@ -311,7 +312,7 @@ function newsletterIssue(ago: (offset: TimeAgo) => string): Inbox.QueueItem {
   })
 }
 
-function deliveryNotice(ago: (offset: TimeAgo) => string): Inbox.QueueItem {
+function deliveryNotice(ago: (offset: TimeAgo) => string): QueueItem {
   return withKey({
     thread: {
       id: 'thread-delivery',
@@ -339,7 +340,7 @@ function deliveryNotice(ago: (offset: TimeAgo) => string): Inbox.QueueItem {
   })
 }
 
-function printerScan(ago: (offset: TimeAgo) => string): Inbox.QueueItem {
+function printerScan(ago: (offset: TimeAgo) => string): QueueItem {
   return withKey({
     thread: {
       id: 'thread-scan',
@@ -370,7 +371,7 @@ function printerScan(ago: (offset: TimeAgo) => string): Inbox.QueueItem {
  * Example threads for the decision flow, with timestamps relative to `now`.
  * Pass a fixed `now` where output must be stable, for example in stories.
  */
-function createInboxFixtures(now: Date = new Date()): Inbox.QueueItem[] {
+function createInboxFixtures(now: Date = new Date()): QueueItem[] {
   function ago({ days = 0, hours = 0, minutes = 0 }: TimeAgo): string {
     const totalMinutes = (days * HOURS_PER_DAY + hours) * MINUTES_PER_HOUR + minutes
     return new Date(now.getTime() - totalMinutes * MILLISECONDS_PER_MINUTE).toISOString()

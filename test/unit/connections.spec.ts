@@ -1,5 +1,6 @@
 import * as schema from '#server/db/schema'
 import { describe, expect, it, vi } from 'vite-plus/test'
+import type { TokenSource } from '#server/mail/types'
 import calendarFakes from './calendar-fakes'
 import connections from '#server/mail/connections'
 import createMicrosoftProvider from '#server/mail/providers/microsoft'
@@ -32,8 +33,8 @@ async function setup(accountsOf: (userId: string) => Account[]) {
       scope: 'Mail.ReadWrite,Mail.Send',
     },
   ])
-  const tokens: Mail.TokenSource = {
-    accessToken: vi.fn<Mail.TokenSource['accessToken']>(async (_, { force }) =>
+  const tokens: TokenSource = {
+    accessToken: vi.fn<TokenSource['accessToken']>(async (_, { force }) =>
       force ? 'refreshed' : 'stored',
     ),
   }

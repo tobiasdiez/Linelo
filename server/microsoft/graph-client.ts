@@ -1,3 +1,15 @@
+import type {
+  BatchRequest,
+  BatchResponse,
+  Collected,
+  GraphAnswer,
+  GraphCaller,
+  GraphClient,
+  GraphCollection,
+  GraphRefusal,
+  GraphRequestInit,
+  Reading,
+} from './types'
 import MailError from '../mail/mail-error'
 import chunks from '#shared/utils/chunks'
 import httpStatus from '#shared/utils/http-status'
@@ -29,7 +41,7 @@ function query(parameters: Record<string, string>): string {
     .join('&')
 }
 
-function parseBatchResponses(body: unknown): Graph.BatchResponse[] {
+function parseBatchResponses(body: unknown): BatchResponse[] {
   if (!isRecord(body) || !Array.isArray(body.responses)) {
     throw new MailError('unavailable', 'Microsoft Graph sent an unexpected batch response')
   }
@@ -54,7 +66,7 @@ function nextPage(body: unknown): string | undefined {
 }
 
 /** Graph's JSON error (`{ error: { code, message } }`), as far as a refusal carries one, and its id of the request. */
-function refusalOf({ body, requestId }: Graph.Answer): Graph.Refusal {
+function refusalOf({ body, requestId }: GraphAnswer): GraphRefusal {
   const error = isRecord(body) && isRecord(body.error) ? body.error : {}
   return {
     code: typeof error.code === 'string' ? error.code : undefined,
@@ -64,13 +76,13 @@ function refusalOf({ body, requestId }: Graph.Answer): Graph.Refusal {
 }
 
 /** What Graph said, for the server log: the status, its error code and message, and its id of the request for its support. */
-function said(status: number, { code, message, requestId }: Graph.Refusal): string {
+function said(status: number, { code, message, requestId }: GraphRefusal): string {
   const error = `${code ?? '(no code)'}${message ? `: ${message}` : ''}`
   return `${status} ${error} (request-id ${requestId ?? 'unknown'})`
 }
 
 /** Throws when Graph refused the token for a request inside a batch, so it is refreshed. */
-function assertAuthorized(response: Graph.BatchResponse | undefined): void {
+function assertAuthorized(response: BatchResponse | undefined): void {
   if (response?.status === httpStatus.unauthorized) {
     throw new providerAuth.UnauthorizedError()
   }
@@ -80,10 +92,7 @@ function assertAuthorized(response: Graph.BatchResponse | undefined): void {
  * Throws for a failed response inside a batch: 401 to refresh the token, anything else as
  * unavailable, with what Graph said for the server log.
  */
-function assertSucceeded(
-  response: Graph.BatchResponse | undefined,
-  what: string,
-): Graph.BatchResponse {
+function assertSucceeded(response: BatchResponse | undefined, what: string): BatchResponse {
   assertAuthorized(response)
   if (!response) {
     throw new MailError('unavailable', `Microsoft Graph could not ${what} (no answer in the batch)`)
@@ -112,7 +121,7 @@ function parseBody(text: string): unknown {
 }
 
 /** Creates a Graph client. Share one instance between adapters, see the queue below. */
-function createGraphClient({ fetch, timeoutMs = DEFAULT_TIMEOUT_MS }: Dependencies): Graph.Client {
+function createGraphClient({ fetch, timeoutMs = DEFAULT_TIMEOUT_MS }: Dependencies): GraphClient {
   /*
    * Outlook allows about four concurrent requests per mailbox, and one batch
    * already uses all four, so calls to the same mailbox run one after another.
@@ -137,7 +146,7 @@ function createGraphClient({ fetch, timeoutMs = DEFAULT_TIMEOUT_MS }: Dependenci
    * A refusal is read for Graph's error (for the log); a successful answer for its
    * JSON body, except a send's (`202 Accepted`, nothing to read).
    */
-  async function call(token: string, path: string, init: Graph.RequestInit): Promise<Graph.Answer> {
+  async function call(token: string, path: string, init: GraphRequestInit): Promise<GraphAnswer> {
     const response = await fetch(`${GRAPH_URL}${path}`, {
       method: init.method ?? 'GET',
       headers: { Authorization: `Bearer ${token}`, ...init.headers },
@@ -169,10 +178,10 @@ function createGraphClient({ fetch, timeoutMs = DEFAULT_TIMEOUT_MS }: Dependenci
   }
 
   async function send(
-    { accountId, token }: Graph.Caller,
+    { accountId, token }: GraphCaller,
     path: string,
-    init: Graph.RequestInit = {},
-  ): Promise<Graph.Answer> {
+    init: GraphRequestInit = {},
+  ): Promise<GraphAnswer> {
     const answer = await exclusive(accountId, () => call(token, path, init))
     if (answer.status === httpStatus.unauthorized) {
       throw new providerAuth.UnauthorizedError()
@@ -181,9 +190,9 @@ function createGraphClient({ fetch, timeoutMs = DEFAULT_TIMEOUT_MS }: Dependenci
   }
 
   async function request(
-    caller: Graph.Caller,
+    caller: GraphCaller,
     path: string,
-    init: Graph.RequestInit = {},
+    init: GraphRequestInit = {},
   ): Promise<unknown> {
     const answer = await send(caller, path, init)
     const { status, body } = answer
@@ -198,10 +207,10 @@ function createGraphClient({ fetch, timeoutMs = DEFAULT_TIMEOUT_MS }: Dependenci
   }
 
   async function batch(
-    caller: Graph.Caller,
-    requests: readonly Graph.BatchRequest[],
-  ): Promise<Map<string, Graph.BatchResponse>> {
-    const responses = new Map<string, Graph.BatchResponse>()
+    caller: GraphCaller,
+    requests: readonly BatchRequest[],
+  ): Promise<Map<string, BatchResponse>> {
+    const responses = new Map<string, BatchResponse>()
     for (const part of chunks(requests, BATCH_SIZE)) {
       // One batch at a time: each already runs four requests in the mailbox
       // eslint-disable-next-line eslint/no-await-in-loop
@@ -218,13 +227,13 @@ function createGraphClient({ fetch, timeoutMs = DEFAULT_TIMEOUT_MS }: Dependenci
   }
 
   async function list(
-    caller: Graph.Caller,
+    caller: GraphCaller,
     path: string,
     {
       headers = {},
       failure,
       maxPages = DEFAULT_MAX_PAGES,
-    }: Pick<Graph.RequestInit, 'headers' | 'failure'> & { maxPages?: number } = {},
+    }: Pick<GraphRequestInit, 'headers' | 'failure'> & { maxPages?: number } = {},
   ): Promise<unknown[]> {
     const entries: unknown[] = []
     let next: string | undefined = path
@@ -245,10 +254,10 @@ function createGraphClient({ fetch, timeoutMs = DEFAULT_TIMEOUT_MS }: Dependenci
    * page must be a list. The end (`more: false`) is Graph's, never the count of entries.
    */
   async function collectFrom<Entry>(
-    caller: Graph.Caller,
+    caller: GraphCaller,
     body: unknown,
-    { limit, collection }: { limit: number; collection: Graph.Collection<Entry> },
-  ): Promise<Graph.Collected<Entry>> {
+    { limit, collection }: { limit: number; collection: GraphCollection<Entry> },
+  ): Promise<Collected<Entry>> {
     const { what, headers = {}, parse, maxPages = DEFAULT_MAX_PAGES } = collection
     const entries = parse(assertList(body, what))
     let next = nextPage(body)
@@ -263,19 +272,19 @@ function createGraphClient({ fetch, timeoutMs = DEFAULT_TIMEOUT_MS }: Dependenci
   }
 
   async function collect<Entry>(
-    caller: Graph.Caller,
+    caller: GraphCaller,
     path: string,
-    options: { limit: number; collection: Graph.Collection<Entry> },
-  ): Promise<Graph.Collected<Entry>> {
+    options: { limit: number; collection: GraphCollection<Entry> },
+  ): Promise<Collected<Entry>> {
     const body = await request(caller, path, { headers: options.collection.headers ?? {} })
     return collectFrom(caller, body, options)
   }
 
-  async function collectEach<Entry, Read extends Graph.Reading>(
-    caller: Graph.Caller,
+  async function collectEach<Entry, Read extends Reading>(
+    caller: GraphCaller,
     readings: readonly Read[],
-    collection: Graph.Collection<Entry>,
-  ): Promise<(Read & Graph.Collected<Entry>)[]> {
+    collection: GraphCollection<Entry>,
+  ): Promise<(Read & Collected<Entry>)[]> {
     const responses = await batch(
       caller,
       readings.map(({ path }, index) => ({

@@ -1,3 +1,6 @@
+import type { Participant } from '#shared/api/inbox'
+import type { ReplyRecipients } from '#shared/utils/reply-all-recipients'
+
 interface FormattedRecipients {
   /** Full names of the "to" recipients, for example "Lena Hartmann". */
   to: string
@@ -9,16 +12,16 @@ interface FormattedRecipients {
   addresses: string
 }
 
-function firstName(participant: Inbox.Participant): string {
+function firstName(participant: Participant): string {
   return participant.name.split(' ')[0] ?? participant.name
 }
 
-function emails(list: readonly Inbox.Participant[]): string {
+function emails(list: readonly Participant[]): string {
   return list.map(participant => participant.email).join(', ')
 }
 
 /** Recipient labels for the reply composer and its confirmation. */
-function formatRecipients({ to, cc }: Inbox.ReplyRecipients): FormattedRecipients {
+function formatRecipients({ to, cc }: ReplyRecipients): FormattedRecipients {
   const [first] = to
   const others = to.length + cc.length - 1
   let summary = first?.name ?? ''

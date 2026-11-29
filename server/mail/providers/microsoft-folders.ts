@@ -1,3 +1,10 @@
+import type {
+  BatchRequest,
+  BatchResponse,
+  GraphCaller,
+  GraphClient,
+  GraphCollection,
+} from '../../microsoft/types'
 import MailError from '../mail-error'
 import graphClient from '../../microsoft/graph-client'
 import httpStatus from '#shared/utils/http-status'
@@ -59,7 +66,7 @@ function parseFolder(value: unknown): MailFolder | undefined {
   }
 }
 
-const FOLDERS: Graph.Collection<MailFolder> = {
+const FOLDERS: GraphCollection<MailFolder> = {
   what: 'mail folders',
   headers: HEADERS,
   parse: body =>
@@ -71,7 +78,7 @@ const FOLDERS: Graph.Collection<MailFolder> = {
   maxPages: 50,
 }
 
-function lookupRequest(name: string): Graph.BatchRequest {
+function lookupRequest(name: string): BatchRequest {
   return {
     id: `well-known-${name}`,
     method: 'GET',
@@ -80,7 +87,7 @@ function lookupRequest(name: string): Graph.BatchRequest {
   }
 }
 
-function childrenRequest(parentId: string, index: number): Graph.BatchRequest {
+function childrenRequest(parentId: string, index: number): BatchRequest {
   const parameters = graphClient.query({
     $select: FOLDER_FIELDS.join(','),
     $top: String(FOLDER_PAGE),
@@ -99,7 +106,7 @@ function parentIdsOf(folders: readonly MailFolder[]): string[] {
 }
 
 /** Creates the folder lookups of the Microsoft mail adapter, on its Graph client. */
-function createFolderFinder(graph: Pick<Graph.Client, 'batch' | 'collectFrom'>) {
+function createFolderFinder(graph: Pick<GraphClient, 'batch' | 'collectFrom'>) {
   /** The ids of well-known folders found so far, by name, per account: folder ids never change. */
   const wellKnown = new Map<string, Map<string, string>>()
   /** The folders with unread mail, per account, and when they were found. */
@@ -112,7 +119,7 @@ function createFolderFinder(graph: Pick<Graph.Client, 'batch' | 'collectFrom'>) 
   }
 
   /** The requests that look up those of these well-known folders not known yet, for a batch that `wellKnownIds` then reads. */
-  function lookups(accountId: string, names: readonly string[]): Graph.BatchRequest[] {
+  function lookups(accountId: string, names: readonly string[]): BatchRequest[] {
     const known = knownOf(accountId)
     return names.filter(name => !known.has(name)).map(name => lookupRequest(name))
   }
@@ -125,7 +132,7 @@ function createFolderFinder(graph: Pick<Graph.Client, 'batch' | 'collectFrom'>) 
   function wellKnownIds(
     accountId: string,
     names: readonly string[],
-    responses: ReadonlyMap<string, Graph.BatchResponse>,
+    responses: ReadonlyMap<string, BatchResponse>,
   ): ReadonlySet<string> {
     const known = knownOf(accountId)
     for (const name of names.filter(entry => !known.has(entry))) {
@@ -145,12 +152,12 @@ function createFolderFinder(graph: Pick<Graph.Client, 'batch' | 'collectFrom'>) 
 
   /** The child folders of these parents, every page of them, but the skipped ones. */
   async function childrenOf(
-    caller: Graph.Caller,
+    caller: GraphCaller,
     parentIds: readonly string[],
     {
       responses,
       skipped,
-    }: { responses: ReadonlyMap<string, Graph.BatchResponse>; skipped: ReadonlySet<string> },
+    }: { responses: ReadonlyMap<string, BatchResponse>; skipped: ReadonlySet<string> },
   ): Promise<MailFolder[]> {
     const pages = await Promise.all(
       parentIds.map(async (_, index) => {
@@ -170,7 +177,7 @@ function createFolderFinder(graph: Pick<Graph.Client, 'batch' | 'collectFrom'>) 
    * Every folder below the root that is not skipped. The first batch also looks up the
    * skipped folders not known yet, so they are left out from the top level on.
    */
-  async function walk(caller: Graph.Caller): Promise<MailFolder[]> {
+  async function walk(caller: GraphCaller): Promise<MailFolder[]> {
     const { accountId } = caller
     const first = await graph.batch(caller, [
       ...lookups(accountId, SKIPPED_FOLDERS),
@@ -200,7 +207,7 @@ function createFolderFinder(graph: Pick<Graph.Client, 'batch' | 'collectFrom'>) 
    * last lookup for the account is younger than `maxAgeMs`; only a lookup that succeeded is kept.
    */
   async function unreadFolderIds(
-    caller: Graph.Caller,
+    caller: GraphCaller,
     { maxAgeMs }: { maxAgeMs: number },
   ): Promise<string[]> {
     const cached = unreadFolders.get(caller.accountId)

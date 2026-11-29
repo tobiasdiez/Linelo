@@ -1,4 +1,5 @@
 import { createHmac, hkdfSync } from 'node:crypto'
+import type { AddressKey } from './types'
 import { Buffer } from 'node:buffer'
 
 /** The HKDF label, so this key differs from anything else derived from the same secret. */
@@ -15,7 +16,7 @@ const CHECK_LENGTH = 16
  * derived from `secret` (BETTER_AUTH_SECRET) by HKDF. A leaked database then does not
  * show whom anyone writes to. Without a secret (development only), a fixed key.
  */
-function createAddressKey(secret: string | undefined): Ranking.AddressKey {
+function createAddressKey(secret: string | undefined): AddressKey {
   const key = Buffer.from(hkdfSync('sha256', secret || DEVELOPMENT_SECRET, '', LABEL, KEY_BYTES))
   function hmac(value: string): string {
     return createHmac('sha256', key).update(value).digest('base64url')
