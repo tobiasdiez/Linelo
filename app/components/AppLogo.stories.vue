@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import AppLogo from './AppLogo.vue'
+import { AppLogo } from '#components'
 </script>
 
 <template>

@@ -1,8 +1,6 @@
 import type { ComputedRef, Ref } from 'vue'
 import type { InboxResponse, QueueItem, Thread } from '#shared/api/inbox'
 import type { QueueState, TerminalAction } from '#shared/utils/decision-queue'
-import decisionQueue from '#shared/utils/decision-queue'
-import sessionScoped from '~/utils/session-scoped'
 import stateKeys from '~/data/state-keys'
 
 /** The first load: one Graph batch round, so the first thread is in the first paint. */

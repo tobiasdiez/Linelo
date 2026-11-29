@@ -1,5 +1,4 @@
 import type { InboxSyncRequest, InboxSyncResponse, StepResult } from '#shared/api/inbox'
-import sessionScoped from '~/utils/session-scoped'
 import stateKeys from '~/data/state-keys'
 
 /** After an action, a sync starts once the last one that ran to its end is older than this. */
