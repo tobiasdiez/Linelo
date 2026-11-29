@@ -1,5 +1,7 @@
-import calendarApi from '../../calendar/api'
-import calendarHttp from '../../utils/calendar'
+import calendarSync from '../../calendar/sync'
+import defineApiHandler from '../../utils/define-api-handler'
 
 /** Brings the copies in the main calendar in step with their sources. */
-export default defineEventHandler(event => calendarHttp.respond(event, calendarApi.sync))
+export default defineApiHandler({
+  run: async ({ user, services }) => calendarSync.sync(await services.calendarOf(user.id), user.id),
+})

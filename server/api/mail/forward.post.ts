@@ -1,13 +1,16 @@
-import defineMailAction from '../../utils/define-mail-action'
+import defineApiHandler from '../../utils/define-api-handler'
 import outgoing from '../../mail/outgoing'
-import ranking from '../../utils/ranking'
 
 /** Forwards a message from one of the signed-in user's mailboxes, then marks the thread as read and resolves it in the index. */
-export default defineMailAction(
-  outgoing.validateForward,
-  ranking.recording(outgoing.forward, ({ accountId, markAsRead }) => ({
-    accountId,
-    messageIds: markAsRead,
-    resolved: true,
-  })),
-)
+export default defineApiHandler({
+  body: outgoing.validateForward,
+  run: async ({ user, services: { mailboxesOf, ranking } }, request) => {
+    const forward = ranking.recording(outgoing.forward, ({ accountId, markAsRead }) => ({
+      accountId,
+      messageIds: markAsRead,
+      resolved: true,
+    }))
+    await forward(await mailboxesOf(user.id), request)
+    return { result: 'done', body: undefined }
+  },
+})
