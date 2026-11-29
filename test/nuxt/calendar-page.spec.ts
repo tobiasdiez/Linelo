@@ -554,6 +554,8 @@ describe('calendar page', () => {
     expect.hasAssertions()
 
     await withCalendar(async () => {
+      // The shortcut needs the week, which loads after the page renders
+      await expect.element(suggestionRow('Rehearsal')).toHaveAttribute('aria-current', 'true')
       await userEvent.keyboard('n')
       await expect.element(page.getByText('Not for me: Rehearsal')).toBeVisible()
       await userEvent.keyboard('{Escape}')

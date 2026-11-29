@@ -48,6 +48,7 @@ Imports:
 - App code (pages, components, composables, middleware, plugins) relies on Nuxt's auto-imports: use components by their registered names, and utilities from `app/utils` and `shared/utils` by their camelCased file name (`week-days.ts` is `weekDays`). Lint forbids importing `.vue` files and utilities there.
 - Still import explicitly: types (`import type`), `app/data`, and components a script needs as values or types, from `#components` (a story's `:component`, a template ref typed with `InstanceType<typeof …>`).
 - `app/utils`, `app/data`, server code and tests keep explicit imports, because the unit tests run them without Nuxt.
+- Stories import the utilities their scripts use, because Storybook compiles them without Nuxt's auto-imports. Their templates still use components by their registered names.
 
 API routes:
 
