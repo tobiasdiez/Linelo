@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { InboxScreen } from '#components'
-import inboxBuilders from '~/data/inbox-builders'
+import inboxBuilders from '~/storybook/inbox'
 
 const longThread = inboxBuilders.storyItem('thread-migration-plan')
 const vendorReview = inboxBuilders.storyItem('thread-vendor-review')

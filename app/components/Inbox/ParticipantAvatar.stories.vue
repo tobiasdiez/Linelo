@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { InboxParticipantAvatar } from '#components'
-import inboxBuilders from '~/data/inbox-builders'
+import inboxBuilders from '~/storybook/inbox'
 
 const lena = inboxBuilders.participant('Lena Hartmann')
 const { mailboxOwner } = inboxBuilders

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test'
-import calendarBuilders from '~/data/calendar-builders'
+import calendarBuilders from '~/storybook/calendar'
 import groupWeek from '~/utils/week-days'
 
 const { monday, today, timeZone, storyWeek, stories, suggestion, sources } = calendarBuilders

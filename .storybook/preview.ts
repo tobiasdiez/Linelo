@@ -1,5 +1,5 @@
 import { UApp } from '#components'
-import currentUser from '~/data/current-user'
+import currentUser from '~/storybook/current-user'
 
 const config = {
   tags: ['autodocs'],

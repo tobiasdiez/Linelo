@@ -3,7 +3,7 @@ import createInboxFixtures from '#shared/data/inbox-fixtures'
 import fixtureAccount from '#shared/data/fixture-account'
 import mailboxOwner from '#shared/data/mailbox-owner'
 import queueItemKey from '#shared/utils/queue-item-key'
-import signedInUser from '~/data/current-user'
+import signedInUser from '~/storybook/current-user'
 
 /** Fixed reference time, so stories and tests do not change from day to day. */
 const STORY_NOW = new Date('2026-10-12T10:30:00Z')
