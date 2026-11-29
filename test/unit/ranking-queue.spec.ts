@@ -58,18 +58,15 @@ async function setup(unread: Envelope[], { count = 1 } = {}) {
   async function syncToEnd() {
     for (const mailbox of mailboxes) {
       // eslint-disable-next-line eslint/no-await-in-loop
-      await sync.step(
-        mailbox,
-        { db, key, judge: readingJudge(), now: () => time },
-        { start: false },
-      )
+      await sync.step({ db, key, judgeFor: () => readingJudge(), now: () => time }, mailbox, {
+        start: false,
+      })
     }
   }
   function load(request: { limit?: number; start?: boolean } = {}) {
     return queue.load(
-      mailboxes,
+      { ...dependencies, mailboxes },
       { limit: request.limit ?? FIRST_PAGE, start: request.start ?? false },
-      dependencies,
     )
   }
   function later(ms: number) {
@@ -325,7 +322,9 @@ describe('ranking: whether the queue is worth showing', () => {
     )
     const [first] = mailboxes
     if (first) {
-      await sync.step(first, { db, key, judge: readingJudge(), now: () => NOW }, { start: false })
+      await sync.step({ db, key, judgeFor: () => readingJudge(), now: () => NOW }, first, {
+        start: false,
+      })
     }
 
     const response = await load({ start: true })
@@ -353,7 +352,7 @@ describe('ranking: whether the queue is worth showing', () => {
     const { db } = await rankingFakes.database()
 
     await expect(
-      queue.load([], { limit: FIRST_PAGE, start: true }, { db, now: () => NOW }),
+      queue.load({ db, mailboxes: [], now: () => NOW }, { limit: FIRST_PAGE, start: true }),
     ).rejects.toMatchObject({ kind: 'reconnect' })
   })
 })

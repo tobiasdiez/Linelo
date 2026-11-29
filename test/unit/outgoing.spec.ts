@@ -136,7 +136,7 @@ describe('outgoing mail: sending', () => {
     const personal = mailFakes.mailbox('personal')
     const office = mailFakes.mailbox('office')
 
-    await outgoing.reply([personal, office], replyRequest)
+    await outgoing.reply({ mailboxes: [personal, office] }, replyRequest)
 
     expect(office.provider.reply).toHaveBeenCalledExactlyOnceWith(office.connection, {
       messageId: 'm3',
@@ -157,8 +157,8 @@ describe('outgoing mail: sending', () => {
     expect.hasAssertions()
     const office = mailFakes.mailbox('office')
 
-    await outgoing.forward([office], forwardRequest)
-    await outgoing.forward([office], { ...forwardRequest, markAsRead: [] })
+    await outgoing.forward({ mailboxes: [office] }, forwardRequest)
+    await outgoing.forward({ mailboxes: [office] }, { ...forwardRequest, markAsRead: [] })
 
     expect(office.provider.forward).toHaveBeenCalledWith(office.connection, {
       messageId: 'm3',
@@ -176,8 +176,8 @@ describe('outgoing mail: sending', () => {
     const failure = new ProviderError('unavailable', 'Graph is down')
     office.provider.setRead.mockRejectedValue(failure)
 
-    await outgoing.reply([office], replyRequest)
-    await outgoing.forward([office], forwardRequest)
+    await outgoing.reply({ mailboxes: [office] }, replyRequest)
+    await outgoing.forward({ mailboxes: [office] }, forwardRequest)
 
     expect(error.mock.calls).toStrictEqual([
       ['Marking the thread as read after sending failed', failure],
@@ -191,10 +191,10 @@ describe('outgoing mail: sending', () => {
     office.provider.reply.mockRejectedValue(new ProviderError('uncertain', 'Graph timed out'))
     office.provider.forward.mockRejectedValue(new ProviderError('unavailable', 'Graph said 503'))
 
-    await expect(outgoing.reply([office], replyRequest)).rejects.toMatchObject({
+    await expect(outgoing.reply({ mailboxes: [office] }, replyRequest)).rejects.toMatchObject({
       kind: 'uncertain',
     })
-    await expect(outgoing.forward([office], forwardRequest)).rejects.toMatchObject({
+    await expect(outgoing.forward({ mailboxes: [office] }, forwardRequest)).rejects.toMatchObject({
       kind: 'unavailable',
     })
     expect(office.provider.setRead).not.toHaveBeenCalled()
@@ -204,20 +204,24 @@ describe('outgoing mail: sending', () => {
     expect.hasAssertions()
     const personal = mailFakes.mailbox('personal')
 
-    await expect(outgoing.reply([personal], replyRequest)).rejects.toMatchObject({
+    await expect(outgoing.reply({ mailboxes: [personal] }, replyRequest)).rejects.toMatchObject({
       kind: 'unknownAccount',
     })
-    await expect(outgoing.forward([personal], forwardRequest)).rejects.toMatchObject({
-      kind: 'unknownAccount',
-    })
+    await expect(outgoing.forward({ mailboxes: [personal] }, forwardRequest)).rejects.toMatchObject(
+      {
+        kind: 'unknownAccount',
+      },
+    )
     expect(personal.provider.reply).not.toHaveBeenCalled()
   })
 
   it('asks to sign in again when the user has no mailbox at all', async () => {
     expect.hasAssertions()
 
-    await expect(outgoing.reply([], replyRequest)).rejects.toMatchObject({ kind: 'reconnect' })
-    await expect(outgoing.forward([], forwardRequest)).rejects.toMatchObject({
+    await expect(outgoing.reply({ mailboxes: [] }, replyRequest)).rejects.toMatchObject({
+      kind: 'reconnect',
+    })
+    await expect(outgoing.forward({ mailboxes: [] }, forwardRequest)).rejects.toMatchObject({
       kind: 'reconnect',
     })
   })

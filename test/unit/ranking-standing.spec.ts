@@ -26,11 +26,12 @@ function sent(sentAt: string, to: Participant[], cc: Participant[] = []): SentEn
 describe('ranking: standing', () => {
   it('counts each address in To and Cc once per sent message, by its keyed hash', () => {
     const correspondents = standing.correspondentsOf(
+      { key },
       [
         sent('2026-10-11T18:00:00Z', [lena, lena], [priya, mailboxOwner]),
         sent('2026-10-09T12:00:00Z', [{ ...lena, email: 'LENA.Hartmann@northwind.co' }]),
       ],
-      { owner: mailboxOwner, key },
+      mailboxOwner,
     )
 
     expect(correspondents[key.hash(lena.email)]).toStrictEqual({
@@ -63,16 +64,16 @@ describe('ranking: standing', () => {
     const [accountId = ''] = accountIds
     const mailbox = rankingFakes.mailbox(accountId, { unread: [envelope('m1')] })
     let time = NOW
-    const dependencies = { db, key, judge: fakeJudge(), now: () => time }
-    await sync.step(mailbox, dependencies, { start: false })
+    const dependencies = { db, key, judgeFor: () => fakeJudge(), now: () => time }
+    await sync.step(dependencies, mailbox, { start: false })
     const [before] = await db.select().from(schema.unreadMessages)
     // Mara writes to Lena, and a day passes
     mailbox.state.sent.push(sent(NOW.toISOString(), [lena]))
     time = new Date(NOW.getTime() + DAY_AND_AN_HOUR)
 
-    await sync.step(mailbox, dependencies, { start: true })
+    await sync.step(dependencies, mailbox, { start: true })
     const scansAfterStart = mailbox.provider.listSent.mock.calls.length
-    await sync.step(mailbox, dependencies, { start: false })
+    await sync.step(dependencies, mailbox, { start: false })
     const [after] = await db.select().from(schema.unreadMessages)
 
     expect([scansAfterStart, mailbox.provider.listSent.mock.calls.length]).toStrictEqual([1, 2])
@@ -89,10 +90,12 @@ describe('ranking: standing', () => {
       unread: [envelope('m1')],
       sent: [sent(NOW.toISOString(), [lena])],
     })
-    await sync.step(mailbox, { db, key, judge, now: () => NOW }, { start: false })
+    await sync.step({ db, key, judgeFor: () => judge, now: () => NOW }, mailbox, { start: false })
     const otherKey = createAddressKey('another-secret')
 
-    await sync.step(mailbox, { db, key: otherKey, judge, now: () => NOW }, { start: false })
+    await sync.step({ db, key: otherKey, judgeFor: () => judge, now: () => NOW }, mailbox, {
+      start: false,
+    })
 
     const profile = await indexStore.profile(db, accountId)
     const [row] = await db
@@ -113,11 +116,11 @@ describe('ranking: standing', () => {
     const [accountId = ''] = accountIds
     const judge = fakeJudge()
     const mailbox = rankingFakes.mailbox(accountId, { unread: [envelope('m1')] })
-    const dependencies = { db, key, judge, now: () => NOW }
-    await sync.step(mailbox, dependencies, { start: false })
+    const dependencies = { db, key, judgeFor: () => judge, now: () => NOW }
+    await sync.step(dependencies, mailbox, { start: false })
     await indexStore.updateProfile(db, accountId, { factsCheck: 'facts of an older version' })
 
-    await sync.step(mailbox, dependencies, { start: false })
+    await sync.step(dependencies, mailbox, { start: false })
 
     const [row] = await db.select().from(schema.unreadMessages)
     await expect(indexStore.profile(db, accountId)).resolves.toMatchObject({
@@ -135,16 +138,16 @@ describe('ranking: standing', () => {
     const { db, accountIds } = await rankingFakes.database()
     const [accountId = ''] = accountIds
     const mailbox = rankingFakes.mailbox(accountId, { unread: [envelope('m1')] })
-    const dependencies = { db, key, judge: fakeJudge(), now: () => NOW }
-    await sync.step(mailbox, dependencies, { start: false })
+    const dependencies = { db, key, judgeFor: () => fakeJudge(), now: () => NOW }
+    await sync.step(dependencies, mailbox, { start: false })
     const [judged] = await db.select().from(schema.unreadMessages)
     // As if the scores were stored by older weights
     await indexStore.updateScores(db, accountId, [{ messageId: 'm1', score: 1 }])
     await indexStore.updateProfile(db, accountId, { scoresVersion: 0 })
 
-    await sync.step(mailbox, dependencies, { start: true })
+    await sync.step(dependencies, mailbox, { start: true })
     const [afterStart] = await db.select().from(schema.unreadMessages)
-    await sync.step(mailbox, dependencies, { start: false })
+    await sync.step(dependencies, mailbox, { start: false })
     const [after] = await db.select().from(schema.unreadMessages)
 
     // Not in a starting batch, which has to be quick

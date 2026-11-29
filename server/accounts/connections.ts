@@ -1,15 +1,8 @@
-import type { ConnectedAccount, Connection, TokenSource } from './types'
+import type { AccountsContext, ConnectedAccount, Connection, TokenSource } from './types'
 import { accounts, users } from '../db/schema'
 import { asc, eq } from 'drizzle-orm'
 import type createDatabase from '../db/client'
 import scopes from './scopes'
-
-interface Dependencies<Provider> {
-  db: ReturnType<typeof createDatabase>['db']
-  /** Adapters by provider id. */
-  providers: Readonly<Record<string, Provider>>
-  tokens: TokenSource
-}
 
 interface AccountRow {
   id: string
@@ -60,7 +53,7 @@ function connectionOf(row: AccountRow, userId: string, tokens: TokenSource): Con
  * granted scopes include mail access (an account used only to sign in is not a mailbox).
  */
 async function loadMailboxes<Provider extends { mailScopes: readonly string[] }>(
-  { db, providers, tokens }: Dependencies<Provider>,
+  { db, providers, tokens }: AccountsContext<Provider>,
   userId: string,
 ): Promise<ConnectedAccount<Provider>[]> {
   const rows = await accountRows(db, userId)
@@ -79,7 +72,7 @@ async function loadMailboxes<Provider extends { mailScopes: readonly string[] }>
  * access later (Better Auth only rewrites them when linking), so Graph decides, with a 403.
  */
 async function loadCalendarAccounts<Provider>(
-  { db, providers, tokens }: Dependencies<Provider>,
+  { db, providers, tokens }: AccountsContext<Provider>,
   userId: string,
 ): Promise<ConnectedAccount<Provider>[]> {
   const rows = await accountRows(db, userId)

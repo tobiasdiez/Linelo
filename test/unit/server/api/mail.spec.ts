@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vite-plus/test'
-import type { ApiServices } from '#server/utils/define-api-handler'
+import type { Mailbox } from '#server/mail/types'
 import ProviderError from '#server/accounts/provider-error'
 import type { ReplyRequest } from '#shared/api/inbox'
 import apiServer from '../api-server'
@@ -30,11 +30,8 @@ async function setupMail() {
   const { db, accountId, mailbox } = await rankingFakes.synced({
     unread: [rankingFakes.envelope('m1')],
   })
-  const mailboxesOf = vi.fn<ApiServices['mailboxesOf']>(async () => [mailbox])
-  const send = apiServer.serve(
-    routes,
-    apiServer.services({ mailboxesOf, ranking: apiServer.ranking(db) }),
-  )
+  const mailboxesOf = vi.fn<(userId: string) => Promise<Mailbox[]>>(async () => [mailbox])
+  const send = apiServer.serve(routes, apiServer.services(apiServer.mail(db, mailboxesOf)))
   function post(path: string, body: unknown) {
     return send(path, { method: 'POST', body })
   }

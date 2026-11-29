@@ -110,3 +110,8 @@ export interface MailProvider {
 
 /** A connected mail account with the adapter of its provider. */
 export type Mailbox = ConnectedAccount<MailProvider>
+
+/** What the mail modules work with for a request: the user's mailboxes. */
+export interface MailContext {
+  mailboxes: readonly Mailbox[]
+}
