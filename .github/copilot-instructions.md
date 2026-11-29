@@ -28,7 +28,8 @@ In general, follow the standard Nuxt 4 project structure (Tool: get-documentatio
 Vue:
 
 - Reusable Vue components belong at the top level of `app/components`.
-- Area-specific Vue components belong in a matching subfolder under `app/components` such as `app/components/inbox`.
+- Area-specific Vue components belong in a matching PascalCase subfolder under `app/components` such as `app/components/Inbox`.
+- A component's path is its name: `app/components/Inbox/Composer/Reply.vue` is `<InboxComposerReply>`. Don't repeat the folder in the file name (`Inbox/Screen.vue`, not `Inbox/InboxScreen.vue`), and give components that share a prefix a subfolder where it reads well.
 - Every new Vue component must have a colocated `.stories.vue` file
 
 Types:
@@ -41,6 +42,12 @@ Types:
 - A type that belongs to one module, such as a util's state or a guard's result, is exported by that module.
 - `shared` imports nothing from `server` or `app`, and `app` imports nothing from `server`; lint enforces both.
 - Reusable utilities belong in `app/utils` (for frontend) or `shared/utils` (used by both frontend and backend).
+
+Imports:
+
+- App code (pages, components, composables, middleware, plugins) relies on Nuxt's auto-imports: use components by their registered names, and utilities from `app/utils` and `shared/utils` by their camelCased file name (`week-days.ts` is `weekDays`). Lint forbids importing `.vue` files and utilities there.
+- Still import explicitly: types (`import type`), `app/data`, and components a script needs as values or types, from `#components` (a story's `:component`, a template ref typed with `InstanceType<typeof …>`).
+- `app/utils`, `app/data`, server code and tests keep explicit imports, because the unit tests run them without Nuxt.
 
 API routes:
 
@@ -158,7 +165,8 @@ For GitHub Actions, consider using [`voidzero-dev/setup-vp`](https://github.com/
 ## Component Structure and Stories
 
 - Reusable Vue components belong at the top level of `app/components`.
-- Area-specific Vue components belong in a matching subfolder under `app/components` such as `app/components/inbox`.
+- Area-specific Vue components belong in a matching PascalCase subfolder under `app/components` such as `app/components/Inbox`.
+- A component's path is its name: `app/components/Inbox/Composer/Reply.vue` is `<InboxComposerReply>`. Don't repeat the folder in the file name (`Inbox/Screen.vue`, not `Inbox/InboxScreen.vue`), and give components that share a prefix a subfolder where it reads well.
 - Every new Vue component must have a colocated `.stories.vue` file next to it.
 - Component stories must use `storybook-vue-addon` SFC syntax with `<Stories>` and `<Story>` blocks rather than CSF `.ts` files.
 
