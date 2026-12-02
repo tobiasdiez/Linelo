@@ -203,8 +203,8 @@ importers:
         specifier: 1.0.0-preview.114
         version: 1.0.0-preview.114
       '@microsoft/kiota-serialization-json':
-        specifier: 1.0.0-preview.114
-        version: 1.0.0-preview.114
+        specifier: 1.0.0-preview.115
+        version: 1.0.0-preview.115
       '@microsoft/msgraph-sdk':
         specifier: 1.0.0-preview.95
         version: 1.0.0-preview.95(supports-color@10.2.2)
@@ -1553,8 +1553,8 @@ packages:
   '@microsoft/kiota-serialization-form@1.0.0-preview.114':
     resolution: {integrity: sha512-FYELHNYnejj02XdvADdmn8soofIjjEduVsZWTVakHZrDq/RT8HjAWJM30eALgCMZsB20BVE3OFSh1vNIJ1AoQA==}
 
-  '@microsoft/kiota-serialization-json@1.0.0-preview.114':
-    resolution: {integrity: sha512-41X/sq3AjwgzhItx8FYJqI/XCYp3HFDEh2XajcIYy77+cd+LKuj0GAUdm196fyQUeE6hivoeznmC5+MMciVpVQ==}
+  '@microsoft/kiota-serialization-json@1.0.0-preview.115':
+    resolution: {integrity: sha512-AVOm4/h5KsHSJxqxTqobd9YtVEaP1h5rp5QwUmswT3IR4x9DJBLN6YSFA7B06F46eUHh9A2FZn6z+NfWGGZ6xw==}
 
   '@microsoft/kiota-serialization-multipart@1.0.0-preview.114':
     resolution: {integrity: sha512-Rj9J55JBNyNDcCA1EJUPCnBhTmUml4AC+vuW53T6e8sjjU9SJo/6I5V/4GbAp3m7iHQFad6zX7royCR2a4xJnw==}
@@ -8066,7 +8066,7 @@ snapshots:
       '@microsoft/kiota-abstractions': 1.0.0-preview.115
       '@microsoft/kiota-http-fetchlibrary': 1.0.0-preview.114
       '@microsoft/kiota-serialization-form': 1.0.0-preview.114
-      '@microsoft/kiota-serialization-json': 1.0.0-preview.114
+      '@microsoft/kiota-serialization-json': 1.0.0-preview.115
       '@microsoft/kiota-serialization-multipart': 1.0.0-preview.114
       '@microsoft/kiota-serialization-text': 1.0.0-preview.114
 
@@ -8081,7 +8081,7 @@ snapshots:
       '@microsoft/kiota-abstractions': 1.0.0-preview.115
       tslib: 2.9.1
 
-  '@microsoft/kiota-serialization-json@1.0.0-preview.114':
+  '@microsoft/kiota-serialization-json@1.0.0-preview.115':
     dependencies:
       '@microsoft/kiota-abstractions': 1.0.0-preview.115
       tslib: 2.9.1
