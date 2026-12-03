@@ -200,8 +200,8 @@ importers:
         specifier: 1.0.0-preview.115
         version: 1.0.0-preview.115
       '@microsoft/kiota-http-fetchlibrary':
-        specifier: 1.0.0-preview.114
-        version: 1.0.0-preview.114
+        specifier: 1.0.0-preview.115
+        version: 1.0.0-preview.115
       '@microsoft/kiota-serialization-json':
         specifier: 1.0.0-preview.115
         version: 1.0.0-preview.115
@@ -1547,8 +1547,8 @@ packages:
   '@microsoft/kiota-bundle@1.0.0-preview.114':
     resolution: {integrity: sha512-rI3EQChNq+fVj4+O4AAsvcFxdYI4prnw9Q6SXLnWAgguu7aIVgq2frQuLh9pWA5hmC3+ZtcZo899xpzNYP4s9w==}
 
-  '@microsoft/kiota-http-fetchlibrary@1.0.0-preview.114':
-    resolution: {integrity: sha512-t4jl64aGWHeen1m5/OCP6XD9Va94B/hmsf9KrA8k8OpTE1LnKS31dxEDUNhJmQLvTkWdNNiJraQrYktNCsRDlA==}
+  '@microsoft/kiota-http-fetchlibrary@1.0.0-preview.115':
+    resolution: {integrity: sha512-IaVM4xaD3zabqSnQFTACU5awxl58eUnPExunPPenNF9fFSeIhu2YgNQDFcrOYbESaDhX48Gpt7G6ixI7PmK9Ag==}
 
   '@microsoft/kiota-serialization-form@1.0.0-preview.114':
     resolution: {integrity: sha512-FYELHNYnejj02XdvADdmn8soofIjjEduVsZWTVakHZrDq/RT8HjAWJM30eALgCMZsB20BVE3OFSh1vNIJ1AoQA==}
@@ -8064,13 +8064,13 @@ snapshots:
   '@microsoft/kiota-bundle@1.0.0-preview.114':
     dependencies:
       '@microsoft/kiota-abstractions': 1.0.0-preview.115
-      '@microsoft/kiota-http-fetchlibrary': 1.0.0-preview.114
+      '@microsoft/kiota-http-fetchlibrary': 1.0.0-preview.115
       '@microsoft/kiota-serialization-form': 1.0.0-preview.114
       '@microsoft/kiota-serialization-json': 1.0.0-preview.115
       '@microsoft/kiota-serialization-multipart': 1.0.0-preview.114
       '@microsoft/kiota-serialization-text': 1.0.0-preview.114
 
-  '@microsoft/kiota-http-fetchlibrary@1.0.0-preview.114':
+  '@microsoft/kiota-http-fetchlibrary@1.0.0-preview.115':
     dependencies:
       '@microsoft/kiota-abstractions': 1.0.0-preview.115
       '@opentelemetry/api': 1.10.0
