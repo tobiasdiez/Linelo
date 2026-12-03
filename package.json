@@ -26,7 +26,7 @@
   "dependencies": {
     "@electric-sql/pglite": "0.5.14",
     "@microsoft/kiota-abstractions": "1.0.0-preview.115",
-    "@microsoft/kiota-http-fetchlibrary": "1.0.0-preview.114",
+    "@microsoft/kiota-http-fetchlibrary": "1.0.0-preview.115",
     "@microsoft/kiota-serialization-json": "1.0.0-preview.115",
     "@microsoft/msgraph-sdk": "1.0.0-preview.95",
     "@microsoft/msgraph-sdk-core": "1.0.0-preview.17",
