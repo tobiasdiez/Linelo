@@ -31,7 +31,7 @@
     "@microsoft/msgraph-sdk": "1.0.0-preview.95",
     "@microsoft/msgraph-sdk-core": "1.0.0-preview.17",
     "@microsoft/msgraph-sdk-users": "1.0.0-preview.95",
-    "@neon/config": "1.10.0",
+    "@neon/config": "1.14.17",
     "@neon/env": "1.6.15",
     "@nuxt/ui": "4.12.0",
     "@typesafe-ai/sdk": "0.7.0",
