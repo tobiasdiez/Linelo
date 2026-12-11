@@ -1,3 +1,14 @@
+import type { CalendarEvent, TimeRange } from '#shared/api/calendar'
+import type {
+  CalendarProvider,
+  DetailedEvent,
+  EventContent,
+  Series,
+  SeriesWithContent,
+  SourceReader,
+} from '../types'
+import type { Connection } from '../../mail/types'
+import type { Gone } from '#shared/utils/is-gone'
 import MailError from '../../mail/mail-error'
 import calendarTime from '#shared/utils/calendar-time'
 import createCalendarFixtures from '#shared/data/calendar-fixtures'
@@ -29,7 +40,7 @@ interface Weekly {
 }
 
 interface Copy {
-  content: Calendar.EventContent
+  content: EventContent
   version: number
   /** Occurrences of a series copy deleted on their own. */
   cancelledDates: Set<string>
@@ -52,10 +63,7 @@ const { DAYS_PER_WEEK, DATE_LENGTH, MILLISECONDS_PER_DAY, dateOf, isoInstant, ut
 const MAX_OCCURRENCES = 520
 
 /** Whether the event overlaps the range; all-day dates count from UTC midnight, which is close enough for the demo. */
-function overlaps(
-  event: Pick<Calendar.Event, 'start' | 'end'>,
-  { from, to }: Calendar.Range,
-): boolean {
+function overlaps(event: Pick<CalendarEvent, 'start' | 'end'>, { from, to }: TimeRange): boolean {
   const start = Date.parse(event.start)
   const end = Date.parse(event.end)
   return start < Date.parse(to) && (end > Date.parse(from) || start >= Date.parse(from))
@@ -87,7 +95,7 @@ function occurrences(
   return found
 }
 
-function occurrenceEvents(series: Weekly, range: Calendar.Range): Calendar.Event[] {
+function occurrenceEvents(series: Weekly, range: TimeRange): CalendarEvent[] {
   return occurrences(series, range.to)
     .filter(entry => overlaps(entry, range))
     .map(({ start, end, date }) => ({
@@ -124,7 +132,7 @@ function instantOf({ dateTime }: { dateTime: string }): string {
   return `${dateTime.slice(0, 'YYYY-MM-DDTHH:mm:ss'.length)}Z`
 }
 
-function contentOf(event: Calendar.Event): Calendar.EventContent {
+function contentOf(event: CalendarEvent): EventContent {
   return {
     subject: event.title,
     body: { contentType: 'text', content: '' },
@@ -148,7 +156,7 @@ function untilOf(recurrence: unknown): string | undefined {
   return isRecord(range) && typeof range.endDate === 'string' ? range.endDate : undefined
 }
 
-function copyEvent(id: string, copy: Copy): Calendar.Event {
+function copyEvent(id: string, copy: Copy): CalendarEvent {
   const { content } = copy
   const start = content.isAllDay ? dateOf(content.start.dateTime) : instantOf(content.start)
   const end = content.isAllDay ? dateOf(content.end.dateTime) : instantOf(content.end)
@@ -187,7 +195,7 @@ function seriesOf(source: FixtureCalendar, id: string): FixtureSeries | undefine
   return source.series.find(entry => entry.id === id)
 }
 
-function toSeries(series: FixtureSeries): Calendar.Series {
+function toSeries(series: FixtureSeries): Series {
   return {
     id: series.id,
     version: `${series.id}-v1`,
@@ -201,13 +209,13 @@ function toSeries(series: FixtureSeries): Calendar.Series {
 
 function createDemoCalendarProvider({
   now = () => new Date(),
-}: Dependencies = {}): Calendar.Provider & {
+}: Dependencies = {}): CalendarProvider & {
   /** Forgets every copy, as a restart of the dev server would. */
   reset: () => void
 } {
   const accounts = new Map<string, DemoAccount>()
 
-  function account(connection: Mail.Connection): DemoAccount {
+  function account(connection: Connection): DemoAccount {
     let found = accounts.get(connection.account.id)
     if (!found) {
       found = { copies: new Map(), transactions: new Map() }
@@ -229,7 +237,7 @@ function createDemoCalendarProvider({
   }
 
   /** The series copied from its next occurrence that has not ended yet. */
-  function withContent(series: FixtureSeries): Calendar.SeriesWithContent {
+  function withContent(series: FixtureSeries): SeriesWithContent {
     const weekly = fixtureWeekly(series)
     const current = now().toISOString()
     const next = occurrences(
@@ -255,7 +263,7 @@ function createDemoCalendarProvider({
     }
   }
 
-  function reader(_connection: Mail.Connection, calendarId: string): Calendar.SourceReader {
+  function reader(_connection: Connection, calendarId: string): SourceReader {
     return {
       async listEvents(range) {
         const source = calendar(calendarId)
@@ -286,7 +294,7 @@ function createDemoCalendarProvider({
   }
 
   /** An event of a source by id: a single event, a series master, or gone (occurrence ids included). */
-  function detailedOf(source: FixtureCalendar, id: string): Calendar.DetailedEvent | Calendar.Gone {
+  function detailedOf(source: FixtureCalendar, id: string): DetailedEvent | Gone {
     const found = source.events.find(entry => entry.id === id)
     if (found) {
       return { ...found, seriesMaster: false, content: contentOf(found) }
@@ -305,7 +313,7 @@ function createDemoCalendarProvider({
     return { ...fields, id, seriesMaster: true, content: withContent(series).content }
   }
 
-  function mainEvents(connection: Mail.Connection, range: Calendar.Range): Calendar.Event[] {
+  function mainEvents(connection: Connection, range: TimeRange): CalendarEvent[] {
     const main = calendars().find(entry => entry.isDefault)
     const copies = [...account(connection).copies.entries()].flatMap(([id, copy]) =>
       copy.content.recurrence === undefined

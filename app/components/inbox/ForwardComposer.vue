@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import ComposerActions from './ComposerActions.vue'
+import type { Participant } from '#shared/api/inbox'
 import RailHeading from './RailHeading.vue'
 import type { UInput } from '#components'
 import parseRecipient from '~/utils/parse-recipient'
@@ -14,17 +15,17 @@ const {
   busy = false,
 } = defineProps<{
   /** Who sent the message being forwarded. */
-  sender: Inbox.Participant
+  sender: Participant
   /** The message has file attachments; they are forwarded with it. */
   hasAttachments?: boolean
   /** The people on the thread, so a bare address gets their name. */
-  participants?: Inbox.Participant[]
+  participants?: Participant[]
   /** True while the message is being forwarded: the fields are read-only, focus stays where it is. */
   busy?: boolean
 }>()
 
 const emit = defineEmits<{
-  forward: [to: Inbox.Participant]
+  forward: [to: Participant]
   back: []
 }>()
 

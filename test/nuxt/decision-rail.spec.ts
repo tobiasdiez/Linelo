@@ -2,13 +2,14 @@ import { InboxDecisionRail, UApp } from '#components'
 import { defineComponent, h, ref } from 'vue'
 import { describe, expect, it, vi } from 'vite-plus/test'
 import { page, userEvent } from 'vite-plus/test/browser'
+import type { TerminalAction } from '#shared/utils/decision-queue'
 import composer from './composer-locators'
 import inboxBuilders from '~/data/inbox-builders'
 import latestUnreadMessage from '#shared/utils/latest-unread-message'
 import { render } from '@nuxt/test-utils/browser'
 import replyAllRecipients from '#shared/utils/reply-all-recipients'
 
-type ResolveHandler = (action: Inbox.TerminalAction) => void
+type ResolveHandler = (action: TerminalAction) => void
 
 interface RailSpies {
   onResolve: ReturnType<typeof vi.fn<ResolveHandler>>

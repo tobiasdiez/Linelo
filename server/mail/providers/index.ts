@@ -1,3 +1,4 @@
+import type { MailProvider } from '../types'
 import createDemoProvider from './demo'
 import createMicrosoftProvider from './microsoft'
 
@@ -6,6 +7,6 @@ const mailProviders = {
   microsoft: createMicrosoftProvider(),
   // The demo mailbox exists in development only (see `server/auth/demo-sign-in.ts`)
   ...(import.meta.dev ? { demo: createDemoProvider() } : {}),
-} satisfies Record<string, Mail.Provider>
+} satisfies Record<string, MailProvider>
 
 export default mailProviders

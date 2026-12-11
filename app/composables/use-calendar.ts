@@ -1,4 +1,15 @@
+import type {
+  CalendarSuggestion,
+  CalendarSyncResponse,
+  Decision,
+  DecisionRequest,
+  DecisionResponse,
+  DecisionVerb,
+  WeekEvent,
+  WeekResponse,
+} from '#shared/api/calendar'
 import type { ComputedRef } from 'vue'
+import type { LoadStatus } from '~/types/calendar-view'
 import calendarClock from '~/utils/calendar-clock'
 import calendarTime from '#shared/utils/calendar-time'
 import httpStatus from '#shared/utils/http-status'
@@ -11,27 +22,27 @@ import week from '~/utils/week'
 interface Resolution {
   key: string
   decisionId: string
-  decision: Calendar.Decision
-  suggestion: Calendar.Suggestion
+  decision: Decision
+  suggestion: CalendarSuggestion
   /** The Monday of the week it was decided in. */
   monday: string
   /** The copy, when the answer brought one. */
-  copy?: Calendar.CalendarEvent
+  copy?: WeekEvent
 }
 
 interface DecideOutcome {
-  suggestion: Calendar.Suggestion
-  response: Calendar.DecisionResponse
+  suggestion: CalendarSuggestion
+  response: DecisionResponse
 }
 
 interface CalendarApi {
   /** The Monday of the week shown, once the browser chose it. */
   monday: ComputedRef<string | undefined>
   /** The week answer, minus what was decided in this session. */
-  answer: ComputedRef<Calendar.WeekResponse | undefined>
-  status: ComputedRef<CalendarView.Status>
+  answer: ComputedRef<WeekResponse | undefined>
+  status: ComputedRef<LoadStatus>
   /** The suggestion `A` and `N` act on. */
-  active: ComputedRef<Calendar.Suggestion | undefined>
+  active: ComputedRef<CalendarSuggestion | undefined>
   /** True while a decision is being carried out. */
   deciding: ComputedRef<boolean>
   /**
@@ -40,7 +51,7 @@ interface CalendarApi {
    */
   load: (monday: string, options?: { quiet?: boolean }) => Promise<void>
   /** Reconciles the copies with their sources; `undefined` when it did not work. */
-  sync: () => Promise<Calendar.SyncResponse | undefined>
+  sync: () => Promise<CalendarSyncResponse | undefined>
   /** Makes the suggestion the active one, as the user's choice. */
   activate: (key: string) => void
   /**
@@ -48,9 +59,9 @@ interface CalendarApi {
    * report: a decision is in flight, it was decided elsewhere, or the user had to leave
    * for sign-in. Rejects when the decision failed; the suggestion stays.
    */
-  decide: (decision: Calendar.DecisionVerb) => Promise<DecideOutcome | undefined>
+  decide: (decision: DecisionVerb) => Promise<DecideOutcome | undefined>
   /** Takes a decision of this session back; its suggestion returns and becomes active. Rejects when that failed. */
-  undo: (decisionId: string) => Promise<Calendar.Suggestion | undefined>
+  undo: (decisionId: string) => Promise<CalendarSuggestion | undefined>
 }
 
 function isConflict(error: unknown): boolean {
@@ -63,11 +74,8 @@ const requests = { latest: 0 }
 /** The calendar page's state: the week, its suggestions, the active one, and the decisions. */
 function useCalendar(): CalendarApi {
   const monday = useState<string | undefined>(stateKeys.calendarWeek, () => undefined)
-  const answer = useState<Calendar.WeekResponse | undefined>(
-    stateKeys.calendarData,
-    () => undefined,
-  )
-  const status = useState<CalendarView.Status>(stateKeys.calendarStatus, () => 'idle')
+  const answer = useState<WeekResponse | undefined>(stateKeys.calendarData, () => undefined)
+  const status = useState<LoadStatus>(stateKeys.calendarStatus, () => 'idle')
   const activeKey = useState<string | undefined>(stateKeys.calendarActiveKey, () => undefined)
   const activeChosen = useState(stateKeys.calendarActiveChosen, () => false)
   const resolved = useState<Resolution[]>(stateKeys.calendarResolved, () => [])
@@ -87,7 +95,7 @@ function useCalendar(): CalendarApi {
     }
   }
 
-  function apply(target: string, response: Calendar.WeekResponse): void {
+  function apply(target: string, response: WeekResponse): void {
     const decided = new Set(resolved.value.map(entry => entry.key))
     const ids = new Set(response.events.map(event => event.id))
     // Copies made in this session that a slower answer does not know yet
@@ -125,7 +133,7 @@ function useCalendar(): CalendarApi {
       status.value = 'loading'
     }
     try {
-      const response = await $fetch<Calendar.WeekResponse>('/api/calendar/week', {
+      const response = await $fetch<WeekResponse>('/api/calendar/week', {
         query: week.instants(target, calendarClock.timeZone()),
       })
       if (request !== requests.latest) {
@@ -145,9 +153,9 @@ function useCalendar(): CalendarApi {
     }
   }
 
-  async function sync(): Promise<Calendar.SyncResponse | undefined> {
+  async function sync(): Promise<CalendarSyncResponse | undefined> {
     try {
-      return await $fetch<Calendar.SyncResponse>('/api/calendar/sync', { method: 'POST' })
+      return await $fetch<CalendarSyncResponse>('/api/calendar/sync', { method: 'POST' })
     } catch (error) {
       if (!(await handled(error))) {
         console.error('Syncing the calendar failed', error)
@@ -164,7 +172,7 @@ function useCalendar(): CalendarApi {
   }
 
   /** Takes the suggestion out of the week, and makes the next one in time order active. */
-  function remove(key: string, copy?: Calendar.CalendarEvent): void {
+  function remove(key: string, copy?: WeekEvent): void {
     const current = answer.value
     if (!current) {
       return
@@ -183,7 +191,7 @@ function useCalendar(): CalendarApi {
     }
   }
 
-  async function decide(decision: Calendar.DecisionVerb): Promise<DecideOutcome | undefined> {
+  async function decide(decision: DecisionVerb): Promise<DecideOutcome | undefined> {
     const suggestion = active.value
     const target = monday.value
     if (!suggestion || !target || deciding.value) {
@@ -191,12 +199,12 @@ function useCalendar(): CalendarApi {
     }
     deciding.value = true
     try {
-      const body: Calendar.DecisionRequest = {
+      const body: DecisionRequest = {
         sourceId: suggestion.sourceId,
         eventId: suggestion.eventId,
         decision,
       }
-      const response = await $fetch<Calendar.DecisionResponse>('/api/calendar/decisions', {
+      const response = await $fetch<DecisionResponse>('/api/calendar/decisions', {
         method: 'POST',
         body,
       })
@@ -233,7 +241,7 @@ function useCalendar(): CalendarApi {
     }
   }
 
-  async function undo(decisionId: string): Promise<Calendar.Suggestion | undefined> {
+  async function undo(decisionId: string): Promise<CalendarSuggestion | undefined> {
     const entry = resolved.value.find(candidate => candidate.decisionId === decisionId)
     if (!entry) {
       return undefined

@@ -1,9 +1,29 @@
+import type { CalendarEvent, TimeRange } from '#shared/api/calendar'
+import type {
+  CalendarProvider,
+  EventContent,
+  ProviderCalendar,
+  Series,
+  SourceReader,
+} from '../types'
+import type {
+  GraphCollection,
+  GraphSession,
+  SdkApi,
+  SdkCalendar,
+  SdkEvent,
+  SdkEventCollectionResponse,
+  SdkPatternedRecurrence,
+  SdkRequest,
+} from '../../microsoft/types'
 import {
   createCalendarCollectionResponseFromDiscriminatorValue,
   createEventCollectionResponseFromDiscriminatorValue,
   createEventFromDiscriminatorValue,
   createPatternedRecurrenceFromDiscriminatorValue,
 } from '@microsoft/msgraph-sdk/models/index.js'
+import type { Connection } from '../../mail/types'
+import type { Gone } from '#shared/utils/is-gone'
 import MailError from '../../mail/mail-error'
 import calendarTime from '#shared/utils/calendar-time'
 import graphClient from '../../microsoft/graph-client'
@@ -20,7 +40,7 @@ import microsoftEvents from './microsoft-events'
 const IMMUTABLE_IDS = 'IdType="ImmutableId"'
 const BY_IMMUTABLE_ID = graphClient.prefer(IMMUTABLE_IDS)
 const PAGE_SIZE = 100
-const EVENT_FIELDS: readonly (keyof Graph.Event)[] = [
+const EVENT_FIELDS: readonly (keyof SdkEvent)[] = [
   'id',
   'seriesMasterId',
   'iCalUId',
@@ -36,8 +56,8 @@ const EVENT_FIELDS: readonly (keyof Graph.Event)[] = [
   'webLink',
   'originalStartTimeZone',
 ]
-const DETAIL_FIELDS: readonly (keyof Graph.Event)[] = [...EVENT_FIELDS, 'body']
-const SERIES_FIELDS: readonly (keyof Graph.Event)[] = [
+const DETAIL_FIELDS: readonly (keyof SdkEvent)[] = [...EVENT_FIELDS, 'body']
+const SERIES_FIELDS: readonly (keyof SdkEvent)[] = [
   'id',
   'changeKey',
   'isCancelled',
@@ -51,7 +71,7 @@ const SERIES_FIELDS: readonly (keyof Graph.Event)[] = [
   'cancelledOccurrences',
   'originalStartTimeZone',
 ]
-const CALENDAR_FIELDS: readonly (keyof Graph.Calendar)[] = ['id', 'name', 'isDefaultCalendar']
+const CALENDAR_FIELDS: readonly (keyof SdkCalendar)[] = ['id', 'name', 'isDefaultCalendar']
 
 interface Dependencies {
   /** The clock, for the next occurrence of a series. */
@@ -59,15 +79,15 @@ interface Dependencies {
 }
 
 /** A calendar of the account, as the SDK addresses it: the main one or one by id. */
-type CalendarOf = (api: Graph.Api) => ReturnType<Graph.Api['me']['calendars']['byCalendarId']>
+type CalendarOf = (api: SdkApi) => ReturnType<SdkApi['me']['calendars']['byCalendarId']>
 
-const EVENTS: Graph.Collection<Graph.Event, Calendar.Event> = {
+const EVENTS: GraphCollection<SdkEvent, CalendarEvent> = {
   page: createEventCollectionResponseFromDiscriminatorValue,
   headers: BY_IMMUTABLE_ID,
   parse: microsoftEvents.parseEvent,
 }
 
-const CALENDARS: Graph.Collection<Graph.Calendar, Calendar.ProviderCalendar> = {
+const CALENDARS: GraphCollection<SdkCalendar, ProviderCalendar> = {
   page: createCalendarCollectionResponseFromDiscriminatorValue,
   headers: BY_IMMUTABLE_ID,
   parse: ({ id, name, isDefaultCalendar }) =>
@@ -91,18 +111,14 @@ function inZone(zone: string): Record<string, string[]> {
  * The body Graph gets for a copy: a personal appointment, no attendees, busy, Outlook's
  * default reminder. Its recurrence is kept as Graph's JSON, read into the SDK's model.
  */
-function graphContent({
-  location,
-  recurrence,
-  ...rest
-}: Partial<Calendar.EventContent>): Graph.Event {
+function graphContent({ location, recurrence, ...rest }: Partial<EventContent>): SdkEvent {
   return {
     ...rest,
     ...(location === undefined ? {} : { location: { displayName: location } }),
     ...(recurrence === undefined
       ? {}
       : {
-          recurrence: graphClient.fromJson<Graph.PatternedRecurrence>(
+          recurrence: graphClient.fromJson<SdkPatternedRecurrence>(
             recurrence,
             createPatternedRecurrenceFromDiscriminatorValue,
           ),
@@ -112,9 +128,9 @@ function graphContent({
 
 /** Calls Graph for the account; a failure is reported as `what` failing. */
 function run<Result>(
-  connection: Mail.Connection,
+  connection: Connection,
   what: string,
-  call: (session: Graph.Session) => Promise<Result>,
+  call: (session: GraphSession) => Promise<Result>,
 ): Promise<Result> {
   return graphClient.withSession(connection, call, {
     failure: refusal => failure(refusal.status, what),
@@ -123,10 +139,10 @@ function run<Result>(
 
 /** The events of a calendar in the range, every page of them. */
 function readView(
-  connection: Mail.Connection,
+  connection: Connection,
   calendarOf: CalendarOf | undefined,
-  range: Calendar.Range,
-): Promise<Calendar.Event[]> {
+  range: TimeRange,
+): Promise<CalendarEvent[]> {
   return run(connection, 'read a calendar', async session => {
     const calendar = calendarOf ? calendarOf(session.api) : session.api.me.calendar
     const page = await calendar.calendarView.get({
@@ -147,27 +163,27 @@ function readView(
 
 /** Reads events by id, in one batch; a 404 is `gone`. */
 function eventsById<Parsed>(
-  connection: Mail.Connection,
+  connection: Connection,
   ids: readonly string[],
   {
     request,
     parse,
   }: {
-    request: (api: Graph.Api, id: string) => Graph.Request
-    parse: (event: Graph.Event) => Parsed | undefined
+    request: (api: SdkApi, id: string) => SdkRequest
+    parse: (event: SdkEvent) => Parsed | undefined
   },
-): Promise<(Parsed | Calendar.Gone)[]> {
+): Promise<(Parsed | Gone)[]> {
   if (ids.length === 0) {
     return Promise.resolve([])
   }
   return run(connection, 'read an event', async session => {
     const answers = await session.batch(ids.map(id => request(session.api, id)))
-    return ids.flatMap((id, index): (Parsed | Calendar.Gone)[] => {
+    return ids.flatMap((id, index): (Parsed | Gone)[] => {
       const answer = answers[index]
       if (answer?.status === httpStatus.notFound) {
         return [{ id, gone: true }]
       }
-      const event = answer?.read<Graph.Event>(createEventFromDiscriminatorValue)
+      const event = answer?.read<SdkEvent>(createEventFromDiscriminatorValue)
       const parsed = event ? parse(event) : undefined
       return parsed === undefined ? [] : [parsed]
     })
@@ -175,10 +191,10 @@ function eventsById<Parsed>(
 }
 
 async function seriesMasters(
-  connection: Mail.Connection,
+  connection: Connection,
   calendarOf: CalendarOf,
   ids: readonly string[],
-): Promise<Graph.Event[]> {
+): Promise<SdkEvent[]> {
   const masters = await eventsById(connection, ids, {
     request: (api, id) =>
       calendarOf(api)
@@ -192,7 +208,7 @@ async function seriesMasters(
   return masters.filter(entry => !isGone(entry))
 }
 
-function listCalendars(connection: Mail.Connection): Promise<Calendar.ProviderCalendar[]> {
+function listCalendars(connection: Connection): Promise<ProviderCalendar[]> {
   return run(connection, 'list the calendars', async session => {
     const page = await session.api.me.calendars.get({
       queryParameters: { select: [...CALENDAR_FIELDS] },
@@ -205,10 +221,10 @@ function listCalendars(connection: Mail.Connection): Promise<Calendar.ProviderCa
 }
 
 async function createEvent(
-  connection: Mail.Connection,
-  content: Calendar.EventContent,
+  connection: Connection,
+  content: EventContent,
   transactionId: string,
-): Promise<{ id: string; version: string | null; event?: Calendar.Event }> {
+): Promise<{ id: string; version: string | null; event?: CalendarEvent }> {
   const created = await run(connection, 'create an event', session =>
     session.api.me.calendar.events.post(
       // A copy is a personal appointment: no attendees, so nobody gets an invitation
@@ -227,9 +243,9 @@ async function createEvent(
 }
 
 async function updateEvent(
-  connection: Mail.Connection,
+  connection: Connection,
   eventId: string,
-  content: Partial<Calendar.EventContent>,
+  content: Partial<EventContent>,
 ): Promise<{ version: string | null }> {
   const updated = await run(connection, 'update an event', session =>
     session.api.me.events
@@ -241,7 +257,7 @@ async function updateEvent(
   return { version: updated?.changeKey ?? null }
 }
 
-async function deleteEvent(connection: Mail.Connection, eventId: string): Promise<void> {
+async function deleteEvent(connection: Connection, eventId: string): Promise<void> {
   await run(connection, 'delete an event', session =>
     session.api.me.events
       .byEventId(eventId)
@@ -256,7 +272,7 @@ async function deleteEvent(connection: Mail.Connection, eventId: string): Promis
 }
 
 async function findOccurrence(
-  connection: Mail.Connection,
+  connection: Connection,
   { seriesId, date, timeZone }: { seriesId: string; date: string; timeZone: string },
 ): Promise<string | undefined> {
   // A day either side in UTC, then the occurrence whose local start falls on the date
@@ -278,16 +294,16 @@ async function findOccurrence(
 /** Creates the Microsoft Graph calendar provider. */
 function createMicrosoftCalendarProvider({
   now = () => new Date(),
-}: Dependencies = {}): Calendar.Provider {
+}: Dependencies = {}): CalendarProvider {
   /**
    * Per series: its own start and end, and its next occurrences, both in the series' zone,
    * in one batch.
    */
   function zonedTimings(
-    connection: Mail.Connection,
+    connection: Connection,
     calendarOf: CalendarOf,
-    series: readonly Calendar.Series[],
-  ): Promise<Map<string, { master: Graph.Event; next: Graph.Event | undefined }>> {
+    series: readonly Series[],
+  ): Promise<Map<string, { master: SdkEvent; next: SdkEvent | undefined }>> {
     const from = now()
     const until = new Date(
       from.getTime() + calendarTime.NEXT_OCCURRENCE_DAYS * calendarTime.MILLISECONDS_PER_DAY,
@@ -321,23 +337,23 @@ function createMicrosoftCalendarProvider({
           const master = answers[index]
           const occurrences = answers[series.length + index]
           // Failing here rather than copying the series from its first occurrence years ago
-          const instances = occurrences?.read<Graph.EventCollectionResponse>(
+          const instances = occurrences?.read<SdkEventCollectionResponse>(
             createEventCollectionResponseFromDiscriminatorValue,
           )
           const next = microsoftEvents.firstOccurrence(instances?.value ?? [])
-          const own = master?.read<Graph.Event>(createEventFromDiscriminatorValue) ?? {}
+          const own = master?.read<SdkEvent>(createEventFromDiscriminatorValue) ?? {}
           return [entry.id, { master: own, next }] as const
         }),
       )
     })
   }
 
-  function reader(connection: Mail.Connection, calendarId: string): Calendar.SourceReader {
-    function calendarOf(api: Graph.Api): ReturnType<CalendarOf> {
+  function reader(connection: Connection, calendarId: string): SourceReader {
+    function calendarOf(api: SdkApi): ReturnType<CalendarOf> {
       return api.me.calendars.byCalendarId(calendarId)
     }
 
-    async function getSeries(ids: readonly string[]): Promise<Calendar.Series[]> {
+    async function getSeries(ids: readonly string[]): Promise<Series[]> {
       const masters = await seriesMasters(connection, calendarOf, ids)
       return masters
         .map(master => microsoftEvents.parseSeries(master))

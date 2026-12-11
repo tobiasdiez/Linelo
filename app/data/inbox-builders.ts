@@ -1,3 +1,4 @@
+import type { Message, Participant, QueueItem, Suggestion } from '#shared/api/inbox'
 import createInboxFixtures from '#shared/data/inbox-fixtures'
 import fixtureAccount from '#shared/data/fixture-account'
 import mailboxOwner from '#shared/data/mailbox-owner'
@@ -13,18 +14,18 @@ interface QueueItemOverrides {
   id?: string
   accountId?: string
   subject?: string
-  messages?: [Inbox.Message, ...Inbox.Message[]]
+  messages?: [Message, ...Message[]]
   whyShown?: string
-  suggestions?: Inbox.Suggestion[]
-  tier?: Inbox.QueueItem['tier']
+  suggestions?: Suggestion[]
+  tier?: QueueItem['tier']
   assisted?: boolean
 }
 
-function participant(name: string): Inbox.Participant {
+function participant(name: string): Participant {
   return { name, email: `${name.toLowerCase().replaceAll(' ', '.')}@northwind.co` }
 }
 
-function message(overrides: Partial<Inbox.Message> = {}): Inbox.Message {
+function message(overrides: Partial<Message> = {}): Message {
   return {
     id: 'message-1',
     from: participant('Lena Hartmann'),
@@ -48,13 +49,13 @@ function queueItem({
   suggestions = [],
   tier = 'normal',
   assisted = false,
-}: QueueItemOverrides = {}): Inbox.QueueItem {
+}: QueueItemOverrides = {}): QueueItem {
   const thread = { id, accountId, subject, messages }
   return { key: queueItemKey(thread), thread, whyShown, suggestions, tier, assisted }
 }
 
 /** A queue item from the app fixtures, with timestamps relative to `STORY_NOW`. */
-function storyItem(threadId: string): Inbox.QueueItem {
+function storyItem(threadId: string): QueueItem {
   const item = storyItems.find(entry => entry.thread.id === threadId)
   if (!item) {
     throw new Error(`Unknown fixture thread: ${threadId}`)
@@ -63,7 +64,7 @@ function storyItem(threadId: string): Inbox.QueueItem {
 }
 
 /** A message of a fixture thread; the latest one unless `index` says otherwise. */
-function storyMessage(threadId: string, index = -1): Inbox.Message {
+function storyMessage(threadId: string, index = -1): Message {
   const found = storyItem(threadId).thread.messages.at(index)
   if (!found) {
     throw new Error(`Fixture thread ${threadId} has no message at ${index}`)
@@ -71,19 +72,19 @@ function storyMessage(threadId: string, index = -1): Inbox.Message {
   return found
 }
 
-function isKind<Kind extends Inbox.Suggestion['kind']>(
-  suggestion: Inbox.Suggestion,
+function isKind<Kind extends Suggestion['kind']>(
+  suggestion: Suggestion,
   kind: Kind,
-): suggestion is Extract<Inbox.Suggestion, { kind: Kind }> {
+): suggestion is Extract<Suggestion, { kind: Kind }> {
   return suggestion.kind === kind
 }
 
 /** A suggestion of a fixture thread, checked to be of the expected kind. */
-function storySuggestion<Kind extends Inbox.Suggestion['kind']>(
+function storySuggestion<Kind extends Suggestion['kind']>(
   threadId: string,
   suggestionId: string,
   kind: Kind,
-): Extract<Inbox.Suggestion, { kind: Kind }> {
+): Extract<Suggestion, { kind: Kind }> {
   const found = storyItem(threadId).suggestions.find(entry => entry.id === suggestionId)
   if (!found || !isKind(found, kind)) {
     throw new Error(`Fixture thread ${threadId} has no ${kind} suggestion ${suggestionId}`)

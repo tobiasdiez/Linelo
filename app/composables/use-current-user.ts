@@ -1,22 +1,24 @@
 import type { ComputedRef } from 'vue'
+import type { Participant } from '#shared/api/inbox'
+import type { SessionUser } from '~/types/session'
 import participants from '#shared/utils/participants'
 import stateKeys from '~/data/state-keys'
 
 interface CurrentUser {
   /** The signed-in user, `undefined` when signed out. */
-  user: ComputedRef<Session.User | undefined>
+  user: ComputedRef<SessionUser | undefined>
   /** The user as a participant: the address of their first mailbox. */
-  me: ComputedRef<Inbox.Participant>
+  me: ComputedRef<Participant>
   /** The user's address in the given mail account, for replies from that mailbox. */
-  mailboxOf: (accountId: string) => Inbox.Participant
+  mailboxOf: (accountId: string) => Participant
   /** Whether the participant is the person using Linelo, by any of their addresses. */
-  isMe: (participant: Inbox.Participant) => boolean
+  isMe: (participant: Participant) => boolean
   /** "You" for the current user, otherwise the participant's name. */
-  displayName: (participant: Inbox.Participant) => string
+  displayName: (participant: Participant) => string
   /** Names joined for running text, with "you" for the current user. */
-  listNames: (list: readonly Inbox.Participant[]) => string
+  listNames: (list: readonly Participant[]) => string
   /** Sets the signed-in user; the auth middleware does this from `/api/me`. */
-  set: (user: Session.User) => void
+  set: (user: SessionUser) => void
 }
 
 /**
@@ -24,9 +26,9 @@ interface CurrentUser {
  * auth middleware, so stories and tests can seed it without a server.
  */
 function useCurrentUser(): CurrentUser {
-  const user = useState<Session.User | undefined>(stateKeys.currentUser, () => undefined)
+  const user = useState<SessionUser | undefined>(stateKeys.currentUser, () => undefined)
 
-  const me = computed<Inbox.Participant>(() => {
+  const me = computed<Participant>(() => {
     const signedIn = user.value
     return (
       signedIn?.accounts[0]?.address ?? { name: signedIn?.name ?? '', email: signedIn?.email ?? '' }
@@ -41,23 +43,23 @@ function useCurrentUser(): CurrentUser {
       : [],
   )
 
-  function mailboxOf(accountId: string): Inbox.Participant {
+  function mailboxOf(accountId: string): Participant {
     return user.value?.accounts.find(account => account.id === accountId)?.address ?? me.value
   }
 
-  function isMe(participant: Inbox.Participant): boolean {
+  function isMe(participant: Participant): boolean {
     return addresses.value.some(address => participants.isSameAddress(participant, address))
   }
 
-  function displayName(participant: Inbox.Participant): string {
+  function displayName(participant: Participant): string {
     return isMe(participant) ? 'You' : participant.name
   }
 
-  function listNames(list: readonly Inbox.Participant[]): string {
+  function listNames(list: readonly Participant[]): string {
     return list.map(participant => (isMe(participant) ? 'you' : participant.name)).join(', ')
   }
 
-  function set(signedIn: Session.User): void {
+  function set(signedIn: SessionUser): void {
     user.value = signedIn
   }
 

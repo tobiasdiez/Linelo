@@ -1,23 +1,48 @@
+import type { Participant, QueueItem, TaskDraft } from '../api/inbox'
+
+export type TerminalAction =
+  | {
+      kind: 'reply'
+      body: string
+      to: Participant[]
+      cc: Participant[]
+      /** Created after the reply was sent. */
+      followUpTask?: TaskDraft
+    }
+  | { kind: 'handled' }
+  | { kind: 'delegate'; to: Participant; note: string }
+  | { kind: 'task'; task: TaskDraft }
+
+/** A resolved item and the action that resolved it, so undo knows what to revert. */
+export interface Resolution {
+  item: QueueItem
+  kind: TerminalAction['kind']
+}
+
+/** Plain, serializable queue state, so it can live in `useState`. */
+export interface QueueState {
+  /** Items still to decide, in the order they are shown. */
+  pending: QueueItem[]
+  /** Items resolved in this session, most recent last. Used for undo and to keep them out of refreshes. */
+  resolved: Resolution[]
+}
+
 /**
  * Pure operations on the queue of items waiting for a decision. Every
  * operation returns new state, so the caller decides where state lives.
  * Items are addressed by their `key`, which changes when new mail arrives in a thread.
  */
-function create(items: readonly Inbox.QueueItem[]): Inbox.QueueState {
+function create(items: readonly QueueItem[]): QueueState {
   return { pending: [...items], resolved: [] }
 }
 
 /** The item to decide now, or `undefined` at inbox zero. */
-function current(state: Inbox.QueueState): Inbox.QueueItem | undefined {
+function current(state: QueueState): QueueItem | undefined {
   return state.pending[0]
 }
 
 /** Moves the item out of the queue. Unknown or already resolved items leave the state as is. */
-function resolve(
-  state: Inbox.QueueState,
-  key: string,
-  kind: Inbox.TerminalAction['kind'],
-): Inbox.QueueState {
+function resolve(state: QueueState, key: string, kind: TerminalAction['kind']): QueueState {
   const item = state.pending.find(entry => entry.key === key)
   if (!item) {
     return state
@@ -29,12 +54,12 @@ function resolve(
 }
 
 /** How the item was resolved in this session, if it was. */
-function resolution(state: Inbox.QueueState, key: string): Inbox.Resolution | undefined {
+function resolution(state: QueueState, key: string): Resolution | undefined {
   return state.resolved.find(entry => entry.item.key === key)
 }
 
 /** Puts a resolved item back at the front of the queue. */
-function undo(state: Inbox.QueueState, key: string): Inbox.QueueState {
+function undo(state: QueueState, key: string): QueueState {
   const entry = resolution(state, key)
   if (!entry) {
     return state
@@ -51,7 +76,7 @@ function undo(state: Inbox.QueueState, key: string): Inbox.QueueState {
  * the server's list, minus what was resolved in this session (the mailbox may
  * not reflect it yet) and minus the current item's thread.
  */
-function refresh(state: Inbox.QueueState, items: readonly Inbox.QueueItem[]): Inbox.QueueState {
+function refresh(state: QueueState, items: readonly QueueItem[]): QueueState {
   const shown = current(state)
   const resolvedKeys = new Set(state.resolved.map(entry => entry.item.key))
   const next = items.filter(

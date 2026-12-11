@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test'
+import type { QueueState } from '#shared/utils/decision-queue'
 import decisionQueue from '#shared/utils/decision-queue'
 import inboxBuilders from '~/data/inbox-builders'
 
@@ -7,7 +8,7 @@ const first = queueItem({ id: 'a' })
 const second = queueItem({ id: 'b' })
 const third = queueItem({ id: 'c' })
 
-function pendingIds(state: Inbox.QueueState): string[] {
+function pendingIds(state: QueueState): string[] {
   return state.pending.map(item => item.thread.id)
 }
 

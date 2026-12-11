@@ -1,5 +1,7 @@
 import * as schema from '#server/db/schema'
 import { describe, expect, it } from 'vite-plus/test'
+import type { Judge } from '#server/ranking/types'
+import type { Mailbox } from '#server/mail/types'
 import createDemoJudge from '#server/ranking/judges/demo'
 import createDemoProvider from '#server/mail/providers/demo'
 import createInboxFixtures from '#shared/data/inbox-fixtures'
@@ -20,10 +22,10 @@ const NOW = new Date('2026-10-12T10:30:00Z')
 const ALL = 20
 
 /** The demo mailbox, synced to the end with this judge; the queue with each thread's stored score. */
-async function rankDemo(judge: Ranking.Judge | undefined) {
+async function rankDemo(judge: Judge | undefined) {
   const { db, accountIds } = await rankingFakes.database()
   const [accountId = ''] = accountIds
-  const mailbox: Mail.Mailbox = {
+  const mailbox: Mailbox = {
     providerId: 'demo',
     provider: createDemoProvider({ now: () => NOW }),
     connection: mailFakes.connection(accountId, mailboxOwner),

@@ -1,3 +1,4 @@
+import type { GraphCollection, GraphRefusal, SdkEvent, SdkMessage } from '#server/microsoft/types'
 import {
   createEventFromDiscriminatorValue,
   createMessageCollectionResponseFromDiscriminatorValue,
@@ -18,7 +19,7 @@ const { connection } = mailFakes
 const { withSession } = graphClient
 
 /** A collection of messages, for the client's paging. */
-const MESSAGES: Graph.Collection<Graph.Message, string> = {
+const MESSAGES: GraphCollection<SdkMessage, string> = {
   page: createMessageCollectionResponseFromDiscriminatorValue,
   headers: graphClient.prefer('IdType="ImmutableId"'),
   parse: message => message.id ?? undefined,
@@ -191,7 +192,7 @@ describe('graph client', () => {
     expect.hasAssertions()
 
     answering(notFound)
-    const failure = vi.fn<(refusal: Graph.Refusal) => Error>(
+    const failure = vi.fn<(refusal: GraphRefusal) => Error>(
       () => new MailError('consent', 'Missing permission'),
     )
     function read(options?: { failure: typeof failure }) {
@@ -220,7 +221,7 @@ describe('graph client', () => {
     expect.hasAssertions()
 
     const statuses: (number | undefined)[] = []
-    function failure(refusal: Graph.Refusal): Error {
+    function failure(refusal: GraphRefusal): Error {
       statuses.push(refusal.status)
       return new MailError('uncertain', 'Not confirmed')
     }
@@ -280,7 +281,7 @@ describe('graph client', () => {
             .toPatchRequestInformation({ isRead: true }, { headers: MESSAGES.headers }),
         ),
       )
-      return answers.map(answer => answer.read<Graph.Message>(createMessageFromDiscriminatorValue))
+      return answers.map(answer => answer.read<SdkMessage>(createMessageFromDiscriminatorValue))
     })
 
     expect(read.map(message => message?.id)).toStrictEqual(ids)
@@ -316,7 +317,7 @@ describe('graph client', () => {
         return answers.map(answer => ({
           status: answer.status,
           refused: graphClient.statusOf(
-            thrownBy(() => answer.read<Graph.Message>(createMessageFromDiscriminatorValue)),
+            thrownBy(() => answer.read<SdkMessage>(createMessageFromDiscriminatorValue)),
           ),
         }))
       })
@@ -331,7 +332,7 @@ describe('graph client', () => {
         const [answer] = await session.batch([
           session.api.me.messages.byMessageId('gone').toGetRequestInformation(),
         ])
-        return answer?.read<Graph.Message>(createMessageFromDiscriminatorValue)
+        return answer?.read<SdkMessage>(createMessageFromDiscriminatorValue)
       }),
     ).rejects.toMatchObject({
       kind: 'unavailable',
@@ -369,7 +370,7 @@ describe('graph client', () => {
       const [answer] = await session.batch([
         session.api.me.messages.byMessageId('message-1').toGetRequestInformation(),
       ])
-      return answer?.read<Graph.Message>(createMessageFromDiscriminatorValue)
+      return answer?.read<SdkMessage>(createMessageFromDiscriminatorValue)
     })
 
     expect(message?.id).toBe('message-1')
@@ -422,7 +423,7 @@ describe('graph client', () => {
       range: { type: 'noEnd', startDate: '2023-03-02', recurrenceTimeZone: 'UTC' },
     }
 
-    const event = graphClient.fromJson<Graph.Event>(
+    const event = graphClient.fromJson<SdkEvent>(
       { id: 'series-club', recurrence },
       createEventFromDiscriminatorValue,
     )

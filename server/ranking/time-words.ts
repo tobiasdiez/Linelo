@@ -1,3 +1,5 @@
+import type { Facts } from './types'
+
 /*
  * The two short lists of time words, in English and German. Deliberately small and worth
  * few points: a list cannot tell "about 40% more than today" from a deadline.
@@ -66,7 +68,7 @@ const DAYS = pattern(DAYS_WORDS, 'iu')
 const DAYS_CASE_SENSITIVE = pattern(CASE_SENSITIVE_DAYS_WORDS, 'u')
 
 /** The strongest time words in the text: "now" before "days". */
-function timeWordsIn(text: string): Ranking.Facts['timeWords'] {
+function timeWordsIn(text: string): Facts['timeWords'] {
   if (NOW.test(text)) {
     return 'now'
   }

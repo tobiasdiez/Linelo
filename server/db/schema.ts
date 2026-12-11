@@ -1,3 +1,4 @@
+import type { Answers, Correspondents, Facts } from '../ranking/types'
 import {
   boolean,
   index,
@@ -183,9 +184,9 @@ const unreadMessages = pgTable(
     threadId: text().notNull(),
     receivedAt: timestamp({ withTimezone: true }).notNull(),
     /** What the rules need. Null while only the id is known. */
-    facts: jsonb().$type<Ranking.Facts>(),
+    facts: jsonb().$type<Facts>(),
     /** The judge's answers on the complete text. Null until judged. */
-    answers: jsonb().$type<Ranking.Answers>(),
+    answers: jsonb().$type<Answers>(),
     /** The `Judge.id` that gave the answers; another id means "ask again". */
     judge: text(),
     /** When the judge was last asked without getting an answer; it is asked again ten minutes later at the earliest. */
@@ -209,7 +210,7 @@ const mailboxProfiles = pgTable('mailbox_profiles', {
     .primaryKey()
     .references(() => accounts.id, { onDelete: 'cascade' }),
   /** Whom the account writes to: keyed hash of an address → how often, and when last. */
-  correspondents: jsonb().$type<Ranking.Correspondents>().notNull(),
+  correspondents: jsonb().$type<Correspondents>().notNull(),
   /**
    * The key's check and the version of the facts: another value means the stored sender keys
    * were hashed with another key, or facts gained a signal; then Sent Items is rescanned and

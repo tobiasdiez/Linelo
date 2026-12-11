@@ -1,3 +1,4 @@
+import type { TimeRange } from '#shared/api/calendar'
 import calendarLocale from '#shared/utils/calendar-locale'
 import calendarTime from '#shared/utils/calendar-time'
 
@@ -78,7 +79,7 @@ function parseWeek(value: unknown, currentMonday: string): string {
 }
 
 /** The instants the week spans in the zone, `to` exclusive: what `GET /api/calendar/week` gets. */
-function instants(monday: string, timeZone: string): Calendar.Range {
+function instants(monday: string, timeZone: string): TimeRange {
   return {
     from: midnight(monday, timeZone),
     to: midnight(addDays(monday, DAYS_PER_WEEK), timeZone),

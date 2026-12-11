@@ -1,3 +1,5 @@
+import type { Judge } from '../types'
+import type { Mailbox } from '../../mail/types'
 import createDemoJudge from './demo'
 import createJevJudge from './jev'
 
@@ -17,7 +19,7 @@ function createJudges({ apiKey, model, fetch, development }: Options) {
   const demo = development ? createDemoJudge() : undefined
 
   /** `undefined`: ranked by the rules alone. */
-  function judgeFor(mailbox: Mail.Mailbox): Ranking.Judge | undefined {
+  function judgeFor(mailbox: Mailbox): Judge | undefined {
     return mailbox.providerId === 'demo' ? demo : jev
   }
 

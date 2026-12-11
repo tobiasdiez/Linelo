@@ -1,3 +1,11 @@
+import type { CalendarContext, Outcome, SourceReader } from './types'
+import type {
+  CalendarEvent,
+  CalendarSuggestion,
+  TimeRange,
+  WeekEvent,
+  WeekResponse,
+} from '#shared/api/calendar'
 import { calendarDecisions, calendarSources } from '../db/schema'
 import calendarTime from '#shared/utils/calendar-time'
 import { eq } from 'drizzle-orm'
@@ -16,7 +24,7 @@ function isInstant(value: unknown): value is string {
 }
 
 /** Reads `?from=&to=`: two instants, `to` after `from`, at most 8 days apart; or says what is wrong. */
-function parseRange(value: unknown): Calendar.Range | string {
+function parseRange(value: unknown): TimeRange | string {
   const problem = 'from and to must be ISO instants, from before to, at most 8 days apart'
   if (!isRecord(value) || !isInstant(value.from) || !isInstant(value.to)) {
     return problem
@@ -36,10 +44,7 @@ function iso(time: number): string {
  * footer line. A week at or after today reads one range up to the horizon; a past week
  * reads the tail apart; a week beyond the horizon reads only itself.
  */
-function readRanges(
-  range: Calendar.Range,
-  now: Date,
-): { reads: Calendar.Range[]; tail?: Calendar.Range } {
+function readRanges(range: TimeRange, now: Date): { reads: TimeRange[]; tail?: TimeRange } {
   const to = Date.parse(range.to)
   const horizon = suggestions.horizonEnd(now).getTime()
   const tailStart = Math.max(to, now.getTime())
@@ -54,7 +59,7 @@ function readRanges(
 
 /** The user's decisions: their keys, and the source names of the copies by copy id. */
 async function decided(
-  db: Calendar.Context['db'],
+  db: CalendarContext['db'],
   userId: string,
 ): Promise<{ keys: Set<string>; copies: Map<string, string> }> {
   const rows = await db
@@ -74,18 +79,15 @@ async function decided(
 }
 
 /** A copy names its source: the decision whose copy it is, or whose series it belongs to. */
-function withSource(
-  event: Calendar.Event,
-  copies: ReadonlyMap<string, string>,
-): Calendar.CalendarEvent {
+function withSource(event: CalendarEvent, copies: ReadonlyMap<string, string>): WeekEvent {
   const name = copies.get(event.seriesMasterId ?? event.id)
   return name ? { ...event, source: { name } } : event
 }
 
 /** How each suggested series repeats, by key. A source that fails to say leaves "Repeats". */
 async function summaries(
-  shown: readonly Calendar.Suggestion[],
-  readerOf: ReadonlyMap<string, Calendar.SourceReader>,
+  shown: readonly CalendarSuggestion[],
+  readerOf: ReadonlyMap<string, SourceReader>,
 ): Promise<Map<string, string>> {
   const bySource = Map.groupBy(
     shown.filter(entry => entry.series),
@@ -113,10 +115,10 @@ async function summaries(
  * named in `unreachable`; the main calendar failing fails the week.
  */
 async function load(
-  { db, accounts, main, now }: Calendar.Context,
+  { db, accounts, main, now }: CalendarContext,
   userId: string,
-  range: Calendar.Range,
-): Promise<Calendar.Outcome<Calendar.WeekResponse>> {
+  range: TimeRange,
+): Promise<Outcome<WeekResponse>> {
   const active = await sources.active(db, userId)
   const { reads, tail } = readRanges(range, now)
   // Asked for in one tick, so each account sends one batch

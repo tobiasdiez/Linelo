@@ -1,3 +1,4 @@
+import type { InboxResponse, InboxSyncResponse, QueueItem } from '#shared/api/inbox'
 import { describe, expect, it, vi } from 'vite-plus/test'
 import { page, userEvent } from 'vite-plus/test/browser'
 import composer from './composer-locators'
@@ -55,12 +56,12 @@ const QUICK_CHECK_MS = 10_000
  * `undefined`), fakes the inbox API, renders the inbox page, runs the test body, and cleans up.
  */
 async function withInbox(
-  items: Inbox.QueueItem[] | undefined,
+  items: QueueItem[] | undefined,
   run: (api: FakeInboxApi) => Promise<void>,
   {
     server = items ?? [],
     prepare,
-  }: { server?: Inbox.QueueItem[]; prepare?: (api: FakeInboxApi) => void } = {},
+  }: { server?: QueueItem[]; prepare?: (api: FakeInboxApi) => void } = {},
 ): Promise<void> {
   vi.restoreAllMocks()
   useInboxSync.timing.retryAfterMs = RETRY_MS
@@ -725,7 +726,7 @@ describe('inbox page', () => {
     expect.hasAssertions()
 
     await withInbox([first], async api => {
-      const gate = Promise.withResolvers<Inbox.QueueItem[]>()
+      const gate = Promise.withResolvers<QueueItem[]>()
       api.inbox.answer = () => gate.promise
       await userEvent.keyboard('h')
 
@@ -747,10 +748,10 @@ describe('inbox page', () => {
 })
 
 /** The queue's answer when nothing is worth showing yet. */
-const PREPARING: Inbox.InboxResponse = { items: [], preparing: true }
-const DONE: Inbox.SyncResponse = { status: 'done' }
-const MORE: Inbox.SyncResponse = { status: 'more' }
-const BUSY: Inbox.SyncResponse = { status: 'busy' }
+const PREPARING: InboxResponse = { items: [], preparing: true }
+const DONE: InboxSyncResponse = { status: 'done' }
+const MORE: InboxSyncResponse = { status: 'more' }
+const BUSY: InboxSyncResponse = { status: 'busy' }
 const newsletter = queueItem({
   id: 'newsletter',
   subject: 'Issue 212',
@@ -772,7 +773,7 @@ describe('inbox page: the order of the queue', () => {
   it('reads the newest mail first when nothing is worth showing, then shows the best of it', async () => {
     expect.hasAssertions()
 
-    const batch = Promise.withResolvers<Inbox.SyncResponse>()
+    const batch = Promise.withResolvers<InboxSyncResponse>()
 
     await withInbox(
       undefined,
@@ -900,7 +901,7 @@ describe('inbox page: the order of the queue', () => {
   it('never lets a refill and a sync call run at the same time', async () => {
     expect.hasAssertions()
 
-    const slowSync = Promise.withResolvers<Inbox.SyncResponse>()
+    const slowSync = Promise.withResolvers<InboxSyncResponse>()
 
     await withInbox(
       [first, second, third],
@@ -984,7 +985,7 @@ describe('inbox page: the order of the queue', () => {
   it('asks again a second later while another tab syncs the mailbox', async () => {
     expect.hasAssertions()
 
-    const answers: Inbox.SyncResponse[] = [BUSY]
+    const answers: InboxSyncResponse[] = [BUSY]
 
     await withInbox(
       [first, second, third],
@@ -1037,7 +1038,7 @@ describe('inbox page: the order of the queue', () => {
   it('shows Inbox zero only once a sync ran to its end, refilling after each step', async () => {
     expect.hasAssertions()
 
-    const lastStep = Promise.withResolvers<Inbox.SyncResponse>()
+    const lastStep = Promise.withResolvers<InboxSyncResponse>()
 
     await withInbox([first], async api => {
       await vi.waitFor(() => expect(api.mailboxRequests()).toHaveLength(SYNCED_AFTER_FIRST_PAINT))
@@ -1067,7 +1068,7 @@ describe('inbox page: the order of the queue', () => {
   it('shows new mail at the end of the queue as soon as a sync step found it, while the sync carries on', async () => {
     expect.hasAssertions()
 
-    const lastStep = Promise.withResolvers<Inbox.SyncResponse>()
+    const lastStep = Promise.withResolvers<InboxSyncResponse>()
 
     await withInbox([first], async api => {
       await vi.waitFor(() => expect(api.mailboxRequests()).toHaveLength(SYNCED_AFTER_FIRST_PAINT))

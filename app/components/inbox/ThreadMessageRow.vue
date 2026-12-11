@@ -1,11 +1,12 @@
 <script setup lang="ts">
+import type { Message } from '#shared/api/inbox'
 import MessageTime from './MessageTime.vue'
 import ParticipantAvatar from './ParticipantAvatar.vue'
 
 const SNIPPET_LENGTH = 140
 
 const { message } = defineProps<{
-  message: Inbox.Message
+  message: Message
 }>()
 
 const { displayName } = useCurrentUser()

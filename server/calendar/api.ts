@@ -1,3 +1,5 @@
+import type { CalendarContext, Outcome } from './types'
+import type { ApiErrorReason } from '#shared/api/error'
 import MailError from '../mail/mail-error'
 import calendarSync from './sync'
 import decisions from './decisions'
@@ -18,7 +20,7 @@ interface ApiRequest {
   /** The signed-in user; `undefined` when signed out. */
   userId: string | undefined
   /** The user's calendar context; throws `consent` when no account has a calendar. */
-  context: (userId: string) => Promise<Calendar.Context>
+  context: (userId: string) => Promise<CalendarContext>
   query?: unknown
   /** Reads the body: only once the user is known, so a signed-out request answers 401 whatever it sent. */
   readBody?: () => Promise<unknown>
@@ -36,12 +38,12 @@ interface Input {
 /** The HTTP answer: a success with its body, or an error with its message (and a `reason` for the app). */
 type Answer =
   | { status: number; body: unknown }
-  | { status: number; statusMessage: string; data?: { reason: Inbox.ApiErrorReason } }
+  | { status: number; statusMessage: string; data?: { reason: ApiErrorReason } }
 
 type Endpoint = (request: ApiRequest) => Promise<Answer>
 
-type Refusal = Extract<Calendar.Outcome, { refusal: string }>['refusal']
-type Result = Extract<Calendar.Outcome, { result: string }>['result']
+type Refusal = Extract<Outcome, { refusal: string }>['refusal']
+type Result = Extract<Outcome, { result: string }>['result']
 
 const RESULTS: Readonly<Record<Result, number>> = {
   ok: httpStatus.ok,
@@ -62,11 +64,7 @@ const REFUSALS: Readonly<Record<Refusal, number>> = {
 async function answer<Parsed>(
   request: ApiRequest,
   parse: (input: Input) => Parsed | string,
-  run: (
-    context: Calendar.Context,
-    userId: string,
-    parsed: Parsed,
-  ) => Promise<Calendar.Outcome<unknown>>,
+  run: (context: CalendarContext, userId: string, parsed: Parsed) => Promise<Outcome<unknown>>,
 ): Promise<Answer> {
   const { userId, query, id } = request
   if (!userId) {

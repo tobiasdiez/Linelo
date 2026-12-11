@@ -1,4 +1,7 @@
 import * as schema from '#server/db/schema'
+import type { Answers, Judge, JudgeInput } from '#server/ranking/types'
+import type { Envelope, Listing, LoadedThreads, SentEnvelope } from '#server/mail/types'
+import type { Message, Participant } from '#shared/api/inbox'
 import calendarTime from '#shared/utils/calendar-time'
 import createAddressKey from '#server/ranking/address-key'
 import mailFakes from './mail-fakes'
@@ -14,14 +17,14 @@ import { vi } from 'vite-plus/test'
 
 const NOW = new Date('2026-10-12T10:30:00Z')
 const MS_PER_HOUR = calendarTime.MILLISECONDS_PER_HOUR
-const lena: Inbox.Participant = { name: 'Lena Hartmann', email: 'lena.hartmann@northwind.co' }
+const lena: Participant = { name: 'Lena Hartmann', email: 'lena.hartmann@northwind.co' }
 const key = createAddressKey('test-secret-for-the-address-key')
 /** The database's null, for expectations. */
 // eslint-disable-next-line unicorn/no-null
 const NONE = null
 
 /** An answer that asks the reader something, without time pressure. */
-const ASKS: Ranking.Answers = {
+const ASKS: Answers = {
   asksMe: 0.9,
   automated: 0.05,
   timePressure: { score: 1, confidence: 0.8 },
@@ -55,7 +58,7 @@ async function rankingDatabase(count = 1) {
 }
 
 /** An unread message as a provider lists it, sent to the mailbox owner alone an hour ago unless told otherwise. */
-function envelope(id: string, overrides: Partial<Mail.Envelope> = {}): Mail.Envelope {
+function envelope(id: string, overrides: Partial<Envelope> = {}): Envelope {
   return {
     id,
     threadId: `thread-${id}`,
@@ -75,7 +78,7 @@ function newestFirst(first: { receivedAt: string }, second: { receivedAt: string
   return Date.parse(second.receivedAt) - Date.parse(first.receivedAt)
 }
 
-function toMessage(entry: Mail.Envelope): Inbox.Message {
+function toMessage(entry: Envelope): Message {
   return {
     id: entry.id,
     from: entry.from,
@@ -90,11 +93,8 @@ function toMessage(entry: Mail.Envelope): Inbox.Message {
 }
 
 /** The threads of these conversations from the unread envelopes; those with none are finished. */
-function threadsOf(
-  unread: readonly Mail.Envelope[],
-  threadIds: readonly string[],
-): Mail.LoadedThreads {
-  const loaded: Mail.LoadedThreads = { threads: [], finished: [] }
+function threadsOf(unread: readonly Envelope[], threadIds: readonly string[]): LoadedThreads {
+  const loaded: LoadedThreads = { threads: [], finished: [] }
   for (const threadId of threadIds) {
     const [first, ...rest] = unread
       .filter(entry => entry.threadId === threadId)
@@ -116,10 +116,10 @@ function threadsOf(
  */
 function rankedMailbox(
   accountId: string,
-  { unread = [], sent = [] }: { unread?: Mail.Envelope[]; sent?: Mail.SentEnvelope[] } = {},
+  { unread = [], sent = [] }: { unread?: Envelope[]; sent?: SentEnvelope[] } = {},
 ) {
-  const state = { unread: [...unread], sent: [...sent], read: [] as Mail.Envelope[] }
-  function listing({ limit, before }: Mail.Listing): Mail.Envelope[] {
+  const state = { unread: [...unread], sent: [...sent], read: [] as Envelope[] }
+  function listing({ limit, before }: Listing): Envelope[] {
     const until = before === undefined ? Number.POSITIVE_INFINITY : Date.parse(before)
     return state.unread
       .filter(entry => Date.parse(entry.receivedAt) <= until)
@@ -147,12 +147,12 @@ function rankedMailbox(
 
 /** A judge that answers with `answer` (by default: asks the reader something), and records what it was asked. */
 function fakeJudge(
-  answer: (input: Ranking.JudgeInput) => Ranking.Answers | Promise<Ranking.Answers> = () => ASKS,
+  answer: (input: JudgeInput) => Answers | Promise<Answers> = () => ASKS,
   id = 'fake/1',
 ) {
   return {
     id,
-    judge: vi.fn<Ranking.Judge['judge']>(async input => ({ answers: await answer(input) })),
+    judge: vi.fn<Judge['judge']>(async input => ({ answers: await answer(input) })),
   }
 }
 
@@ -163,9 +163,9 @@ async function synced({
   judge = fakeJudge(),
   now = NOW,
 }: {
-  unread?: Mail.Envelope[]
-  sent?: Mail.SentEnvelope[]
-  judge?: Ranking.Judge
+  unread?: Envelope[]
+  sent?: SentEnvelope[]
+  judge?: Judge
   now?: Date
 } = {}) {
   const { db, accountIds } = await rankingDatabase()

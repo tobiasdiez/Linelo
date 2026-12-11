@@ -1,3 +1,4 @@
+import type { Answers, Judge, JudgeInput, Judgement } from '../types'
 import {
   AuthenticationError,
   TypeSafeClient,
@@ -71,7 +72,7 @@ interface Dependencies {
 }
 
 /** What Jev is shown (see `input.ts`): no address, no ids; a very long text cut, and said so. */
-function stateOf(input: Ranking.JudgeInput) {
+function stateOf(input: JudgeInput) {
   return {
     reader: input.reader,
     email: {
@@ -125,7 +126,7 @@ function probability(answer: unknown): number | undefined {
 }
 
 /** The three answers, checked: the SDK passes on whatever JSON came back. */
-function parseAnswers(answers: unknown): Ranking.Answers {
+function parseAnswers(answers: unknown): Answers {
   const record = isRecord(answers) ? answers : {}
   const asksMe = probability(record.asks_reader)
   const automated = probability(record.automated)
@@ -148,7 +149,7 @@ function inputTokensOf(usage: unknown): number | undefined {
 }
 
 /**
- * Jev as a `Ranking.Judge`. It rejects whenever there is no usable answer (refused,
+ * Jev as a `Judge`. It rejects whenever there is no usable answer (refused,
  * rate-limited, down, timed out, aborted, malformed), and the caller keeps the rules'
  * score. A refused key is logged once; a request Jev could not process is our bug and is
  * logged with the structure of what TypeSafe said, never with the mail it may echo.
@@ -159,7 +160,7 @@ function createJevJudge({
   fetch,
   timeoutMs = ATTEMPT_TIMEOUT_MS,
   logger = console,
-}: Dependencies): Ranking.Judge {
+}: Dependencies): Judge {
   const client = new TypeSafeClient({
     apiKey,
     defaultModel: model,
@@ -185,10 +186,7 @@ function createJevJudge({
     }
   }
 
-  async function judge(
-    input: Ranking.JudgeInput,
-    { signal }: { signal: AbortSignal },
-  ): Promise<Ranking.Judgement> {
+  async function judge(input: JudgeInput, { signal }: { signal: AbortSignal }): Promise<Judgement> {
     try {
       const { answers, usage } = await client.systemOne(
         { state: stateOf(input), questions: QUESTIONS },

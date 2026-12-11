@@ -1,34 +1,41 @@
 <script setup lang="ts">
+import type {
+  HandledSuggestion,
+  Participant,
+  QueueItem,
+  ReplySuggestion,
+  Suggestion,
+  TaskSuggestion,
+} from '#shared/api/inbox'
 import ActionList from './ActionList.vue'
 import ForwardComposer from './ForwardComposer.vue'
 import RailHeading from './RailHeading.vue'
 import ReplyComposer from './ReplyComposer.vue'
 import SuggestionCard from './SuggestionCard.vue'
 import SuggestionList from './SuggestionList.vue'
+import type { TerminalAction } from '#shared/utils/decision-queue'
 import latestUnreadMessage from '#shared/utils/latest-unread-message'
 import replyAllRecipients from '#shared/utils/reply-all-recipients'
 
 /** Deciding, or composing for the action of that name. */
 type RailMode = 'decide' | ComposerAction
 /** The actions that open a composer instead of resolving at once. */
-type ComposerAction = Extract<Inbox.TerminalAction['kind'], 'reply' | 'delegate'>
+type ComposerAction = Extract<TerminalAction['kind'], 'reply' | 'delegate'>
 /** A choice that resolves the item at once, without the composer. */
-type InstantChoice =
-  | Pick<Inbox.HandledSuggestion, 'kind'>
-  | Pick<Inbox.TaskSuggestion, 'kind' | 'task'>
+type InstantChoice = Pick<HandledSuggestion, 'kind'> | Pick<TaskSuggestion, 'kind' | 'task'>
 
 const MAX_SUGGESTIONS = 3
 /** Waits shorter than this show no spinner, so quick answers do not flicker. */
 const PENDING_DELAY_MS = 300
 
 const { item, busy = false } = defineProps<{
-  item: Inbox.QueueItem
+  item: QueueItem
   /** True while an action is being carried out; the actions are disabled then. */
   busy?: boolean
 }>()
 
 const emit = defineEmits<{
-  resolve: [action: Inbox.TerminalAction]
+  resolve: [action: TerminalAction]
 }>()
 
 /** `decide` shows suggestions and actions, `reply` the reply composer, `delegate` the forward composer. */
@@ -43,11 +50,11 @@ const actionList = useTemplateRef<InstanceType<typeof ActionList>>('actionList')
 
 const suggestions = computed(() => item.suggestions.slice(0, MAX_SUGGESTIONS))
 const suggestedTask = computed(() =>
-  suggestions.value.find((entry): entry is Inbox.TaskSuggestion => entry.kind === 'task'),
+  suggestions.value.find((entry): entry is TaskSuggestion => entry.kind === 'task'),
 )
 const chosenReply = computed(() =>
   suggestions.value.find(
-    (entry): entry is Inbox.ReplySuggestion =>
+    (entry): entry is ReplySuggestion =>
       entry.kind === 'reply' && entry.id === chosenSuggestionId.value,
   ),
 )
@@ -75,7 +82,7 @@ const forwardRecipient = ref('')
 const forwardNote = ref('')
 
 /** The control that started the action in flight, shown with a spinner once the wait is noticeable. */
-const pressed = shallowRef<{ action?: Inbox.TerminalAction['kind']; suggestionId?: string }>({})
+const pressed = shallowRef<{ action?: TerminalAction['kind']; suggestionId?: string }>({})
 const showPending = ref(false)
 const pendingTimer: { id?: ReturnType<typeof setTimeout> } = {}
 /** Where focus was when the action started, to put it back if the action fails. */
@@ -111,16 +118,16 @@ watch(
 )
 onBeforeUnmount(() => clearTimeout(pendingTimer.id))
 
-function toAction(choice: InstantChoice): Inbox.TerminalAction {
+function toAction(choice: InstantChoice): TerminalAction {
   return choice.kind === 'task' ? { kind: 'task', task: choice.task } : { kind: 'handled' }
 }
 
-function openReply(suggestion?: Inbox.ReplySuggestion): void {
+function openReply(suggestion?: ReplySuggestion): void {
   chosenSuggestionId.value = suggestion?.id
   mode.value = 'reply'
 }
 
-function choose(suggestion: Inbox.Suggestion): void {
+function choose(suggestion: Suggestion): void {
   if (suggestion.kind === 'reply') {
     openReply(suggestion)
   } else {
@@ -129,7 +136,7 @@ function choose(suggestion: Inbox.Suggestion): void {
   }
 }
 
-function act(kind: Inbox.TerminalAction['kind']): void {
+function act(kind: TerminalAction['kind']): void {
   pressed.value = { action: kind }
   switch (kind) {
     case 'reply': {
@@ -160,7 +167,7 @@ function send(): void {
   emit('resolve', followUpTask ? { ...reply, followUpTask } : reply)
 }
 
-function forward(to: Inbox.Participant): void {
+function forward(to: Participant): void {
   emit('resolve', { kind: 'delegate', to, note: forwardNote.value })
 }
 

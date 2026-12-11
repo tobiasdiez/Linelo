@@ -3,6 +3,19 @@ import {
   GraphAzureIdentityAuthenticationProvider,
   PageIterator,
 } from '@microsoft/msgraph-sdk-core'
+import type {
+  Collected,
+  GraphAnswer,
+  GraphCollection,
+  GraphPage,
+  GraphRefusal,
+  GraphSession,
+  SdkFactory,
+  SdkModel,
+  SdkODataError,
+  SdkRequest,
+  SdkSerializer,
+} from './types'
 import {
   InMemoryBackingStoreFactory,
   ParseNodeFactoryRegistry,
@@ -13,6 +26,7 @@ import {
   JsonParseNodeFactory,
   JsonSerializationWriterFactory,
 } from '@microsoft/kiota-serialization-json'
+import type { Connection } from '../mail/types'
 import { GraphRequestAdapter } from '@microsoft/msgraph-sdk'
 import MailError from '../mail/mail-error'
 import { RetryHandlerOptions } from '@microsoft/kiota-http-fetchlibrary'
@@ -47,16 +61,16 @@ writers.registerDefaultSerializer(JsonSerializationWriterFactory)
  * A model of the SDK read from Graph's JSON, such as a recurrence kept in the database
  * (the SDK reads its dates as `DateOnly`).
  */
-function fromJson<Read extends Graph.Model>(json: unknown, factory: Graph.Factory<Read>): Read {
+function fromJson<Read extends SdkModel>(json: unknown, factory: SdkFactory<Read>): Read {
   // The SDK returns the model its factory names, typed as any model
   // eslint-disable-next-line typescript/no-unsafe-type-assertion
   return parseNodes.deserializeFromJson(JSON.stringify(json), factory) as Read
 }
 
 /** A model of the SDK as Graph's JSON, such as a recurrence to keep in the database. */
-function toJson<Written extends Graph.Model>(
+function toJson<Written extends SdkModel>(
   model: Written,
-  serializer: Graph.Serializer<Written>,
+  serializer: SdkSerializer<Written>,
 ): unknown {
   return JSON.parse(writers.serializeToJsonAsString(model, serializer))
 }
@@ -73,7 +87,7 @@ function prefer(...preferences: string[]): Record<string, string[]> {
  * What Graph said in a refusal the SDK threw. Any other error (no answer, or one the SDK
  * could not read) has no status, and its message.
  */
-function refusalOf(error: unknown): Graph.Refusal {
+function refusalOf(error: unknown): GraphRefusal {
   if (!isRecord(error) || typeof error.responseStatusCode !== 'number') {
     const message = error instanceof Error ? error.message : undefined
     return { status: undefined, code: undefined, message, requestId: undefined }
@@ -95,7 +109,7 @@ function statusOf(error: unknown): number | undefined {
 }
 
 /** What Graph said, for the server log: the status, its error code and message, and its id of the request for its support. */
-function said({ status, code, message, requestId }: Graph.Refusal): string {
+function said({ status, code, message, requestId }: GraphRefusal): string {
   if (status === undefined) {
     return `no readable answer${message ? ` (${message})` : ''}`
   }
@@ -104,24 +118,24 @@ function said({ status, code, message, requestId }: Graph.Refusal): string {
 }
 
 /** Anything but a success, or no readable answer, as Graph being unavailable. */
-function unavailable(refusal: Graph.Refusal): Error {
+function unavailable(refusal: GraphRefusal): Error {
   return new MailError('unavailable', `Microsoft Graph failed with ${said(refusal)}`)
 }
 
 /** How the body of one answer of a batch is read as a model of the SDK. */
-type BodyReader = <Item extends Graph.Model>(factory: Graph.Factory<Item>) => Item | undefined
+type BodyReader = <Item extends SdkModel>(factory: SdkFactory<Item>) => Item | undefined
 
 /**
  * Graph's answer to one request of a batch, with this status and body. A refusal is read as
  * the SDK reads one of a call on its own, so `statusOf` and `withSession` make the same of it.
  */
-function answerOf(status: number | undefined, body: BodyReader): Graph.Answer {
-  function read<Item extends Graph.Model>(factory: Graph.Factory<Item>): Item | undefined {
+function answerOf(status: number | undefined, body: BodyReader): GraphAnswer {
+  function read<Item extends SdkModel>(factory: SdkFactory<Item>): Item | undefined {
     if (status === undefined) {
       throw new Error('Microsoft Graph sent no answer to a request of the batch')
     }
     if (!httpStatus.isSuccess(status)) {
-      const refused = body<Graph.ODataError>(createODataErrorFromDiscriminatorValue)
+      const refused = body<SdkODataError>(createODataErrorFromDiscriminatorValue)
       throw Object.assign(new Error(`Microsoft Graph refused a request of the batch (${status})`), {
         responseStatusCode: status,
         errorEscaped: refused?.errorEscaped,
@@ -133,7 +147,7 @@ function answerOf(status: number | undefined, body: BodyReader): Graph.Answer {
 }
 
 /** The SDK's client for one access token; the SDK gives the token to Graph's hosts only. */
-function sessionFor(token: string): Graph.Session {
+function sessionFor(token: string): GraphSession {
   const adapter = new GraphRequestAdapter(
     new GraphAzureIdentityAuthenticationProvider({
       // Better Auth's token, which Better Auth refreshes when it expires
@@ -141,10 +155,10 @@ function sessionFor(token: string): Graph.Session {
     }),
   )
 
-  async function collect<Item extends Graph.Model, Entry>(
-    page: Graph.Page<Item> | undefined,
-    { limit, collection }: { limit: number; collection: Graph.Collection<Item, Entry> },
-  ): Promise<Graph.Collected<Entry>> {
+  async function collect<Item extends SdkModel, Entry>(
+    page: GraphPage<Item> | undefined,
+    { limit, collection }: { limit: number; collection: GraphCollection<Item, Entry> },
+  ): Promise<Collected<Entry>> {
     const entries: Entry[] = []
     const headers = new RequestHeaders()
     for (const [name, values] of Object.entries(collection.headers ?? {})) {
@@ -170,7 +184,7 @@ function sessionFor(token: string): Graph.Session {
     return { entries, more: iterator.getOdataNextLink() !== undefined }
   }
 
-  async function batch(requests: readonly Graph.Request[]): Promise<Graph.Answer[]> {
+  async function batch(requests: readonly SdkRequest[]): Promise<GraphAnswer[]> {
     if (requests.length === 0) {
       return []
     }
@@ -198,17 +212,13 @@ function sessionFor(token: string): Graph.Session {
     })
   }
 
-  async function collectEach<
-    Item extends Graph.Model,
-    Entry,
-    Reading extends { request: Graph.Request },
-  >(
+  async function collectEach<Item extends SdkModel, Entry, Reading extends { request: SdkRequest }>(
     readings: readonly Reading[],
-    options: { limit: number; collection: Graph.Collection<Item, Entry> },
-  ): Promise<(Reading & Graph.Collected<Entry>)[]> {
+    options: { limit: number; collection: GraphCollection<Item, Entry> },
+  ): Promise<(Reading & Collected<Entry>)[]> {
     const answers = await batch(readings.map(({ request }) => request))
     // Every first page read before any next link is followed, so a refused one throws at once
-    const pages = answers.map(answer => answer.read<Graph.Page<Item>>(options.collection.page))
+    const pages = answers.map(answer => answer.read<GraphPage<Item>>(options.collection.page))
     return Promise.all(
       readings.map(async (reading, index) => ({
         ...reading,
@@ -227,9 +237,9 @@ function sessionFor(token: string): Graph.Session {
  * `failure` makes of what Graph said (`unavailable` unless given).
  */
 async function withSession<Result>(
-  connection: Mail.Connection,
-  call: (session: Graph.Session) => Promise<Result>,
-  { failure = unavailable }: { failure?: (refusal: Graph.Refusal) => Error } = {},
+  connection: Connection,
+  call: (session: GraphSession) => Promise<Result>,
+  { failure = unavailable }: { failure?: (refusal: GraphRefusal) => Error } = {},
 ): Promise<Result> {
   try {
     return await providerAuth.withToken(connection, token =>

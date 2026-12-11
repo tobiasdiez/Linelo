@@ -1,3 +1,6 @@
+import type { InboxResponse, InboxSyncRequest, InboxSyncResponse } from '#shared/api/inbox'
+import type { Judge } from '../ranking/types'
+import type { Mailbox } from '../mail/types'
 import createAddressKey from '../ranking/address-key'
 import createJudges from '../ranking/judges'
 import db from './db'
@@ -26,7 +29,7 @@ const key = createAddressKey(process.env.BETTER_AUTH_SECRET)
 const judges: { judgeFor?: ReturnType<typeof createJudges>['judgeFor'] } = {}
 
 /** Jev with TYPESAFE_API_KEY (JEV_MODEL overrides the pinned model), the canned judge for the demo mailbox, or the rules alone. */
-function judgeFor(mailbox: Mail.Mailbox): Ranking.Judge | undefined {
+function judgeFor(mailbox: Mailbox): Judge | undefined {
   judges.judgeFor ??= createJudges({
     apiKey: process.env.TYPESAFE_API_KEY || undefined,
     model: process.env.JEV_MODEL || undefined,
@@ -38,25 +41,25 @@ function judgeFor(mailbox: Mail.Mailbox): Ranking.Judge | undefined {
 
 /** The user's queue (`GET /api/inbox`); in development it logs each item's score and factors. */
 function loadQueue(
-  mailboxes: readonly Mail.Mailbox[],
+  mailboxes: readonly Mailbox[],
   request: { limit: number; start: boolean },
-): Promise<Inbox.InboxResponse> {
+): Promise<InboxResponse> {
   return queue.load(mailboxes, request, { db, now, log: import.meta.dev ? log : undefined })
 }
 
 /** One sync step for each of the mailboxes (`POST /api/inbox/sync`), with a line on what the judge read. */
 function syncMailboxes(
-  mailboxes: readonly Mail.Mailbox[],
-  request: Inbox.SyncRequest,
-): Promise<Inbox.SyncResponse> {
+  mailboxes: readonly Mailbox[],
+  request: InboxSyncRequest,
+): Promise<InboxSyncResponse> {
   return sync.stepAll(mailboxes, { db, key, now, judgeFor, log }, request)
 }
 
 /** A mail route's action that records what it resolved in the index once it ran. */
 function recording<Request>(
-  run: (mailboxes: readonly Mail.Mailbox[], request: Request) => Promise<void>,
+  run: (mailboxes: readonly Mailbox[], request: Request) => Promise<void>,
   resolutionOf: Parameters<typeof resolutions.recording<Request>>[2],
-): (mailboxes: readonly Mail.Mailbox[], request: Request) => Promise<void> {
+): (mailboxes: readonly Mailbox[], request: Request) => Promise<void> {
   return resolutions.recording({ db, now }, run, resolutionOf)
 }
 

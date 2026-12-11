@@ -1,9 +1,35 @@
+import type {
+  Collected,
+  GraphAnswer,
+  GraphCollection,
+  GraphRefusal,
+  GraphSession,
+  SdkApi,
+  SdkAttachment,
+  SdkMessage,
+  SdkMessageCollectionResponse,
+  SdkRecipient,
+  SdkRequest,
+} from '../../microsoft/types'
+import type {
+  Connection,
+  Envelope,
+  ListedMessage,
+  Listing,
+  LoadedThreads,
+  MailProvider,
+  OutgoingForward,
+  OutgoingReply,
+  ProviderErrorKind,
+  SentEnvelope,
+} from '../types'
 import {
   createMessageCollectionResponseFromDiscriminatorValue,
   createMessageFromDiscriminatorValue,
 } from '@microsoft/msgraph-sdk/models/index.js'
 import MailError from '../mail-error'
 import type { MessagesRequestBuilderGetQueryParameters } from '@microsoft/msgraph-sdk-users/users/item/mailFolders/item/messages/index.js'
+import type { Participant } from '#shared/api/inbox'
 import type { RequestConfiguration } from '@microsoft/kiota-abstractions'
 import commentHtml from './comment-html'
 import graphClient from '../../microsoft/graph-client'
@@ -30,7 +56,7 @@ const CONVERSATION_SIZE = 25
 const ID_PAGE = 1000
 /** Graph requires `$orderby` properties to appear first in `$filter`; this one matches every message. */
 const ANY_TIME = 'receivedDateTime ge 1900-01-01T00:00:00Z'
-const MESSAGE_FIELDS: readonly (keyof Graph.Message)[] = [
+const MESSAGE_FIELDS: readonly (keyof SdkMessage)[] = [
   'id',
   'conversationId',
   'parentFolderId',
@@ -47,9 +73,9 @@ const MESSAGE_FIELDS: readonly (keyof Graph.Message)[] = [
   'uniqueBody',
   'body',
 ]
-const LISTED_FIELDS: readonly (keyof Graph.Message)[] = ['id', 'conversationId', 'receivedDateTime']
+const LISTED_FIELDS: readonly (keyof SdkMessage)[] = ['id', 'conversationId', 'receivedDateTime']
 /** What the ranking reads about a message: its envelope, marks and own text. */
-const ENVELOPE_FIELDS: readonly (keyof Graph.Message)[] = [
+const ENVELOPE_FIELDS: readonly (keyof SdkMessage)[] = [
   ...LISTED_FIELDS,
   'subject',
   'from',
@@ -63,47 +89,43 @@ const ENVELOPE_FIELDS: readonly (keyof Graph.Message)[] = [
   'uniqueBody',
   'body',
 ]
-const SENT_FIELDS: readonly (keyof Graph.Message)[] = [
-  'toRecipients',
-  'ccRecipients',
-  'sentDateTime',
-]
-const ATTACHMENT_FIELDS: readonly (keyof Graph.Attachment)[] = ['id', 'name', 'size', 'isInline']
+const SENT_FIELDS: readonly (keyof SdkMessage)[] = ['toRecipients', 'ccRecipients', 'sentDateTime']
+const ATTACHMENT_FIELDS: readonly (keyof SdkAttachment)[] = ['id', 'name', 'size', 'isInline']
 /** Well-known folders whose messages are not shown in a thread. */
 const HIDDEN_FOLDERS = ['deleteditems', 'junkemail']
 
 /** The List-Unsubscribe header, as the one extended property expanded on each message. */
 const LIST_UNSUBSCRIBE_EXPAND = `singleValueExtendedProperties($filter=id eq '${microsoftMessages.listUnsubscribe}')`
 
-const LISTED: Graph.Collection<Graph.Message, Mail.ListedMessage> = {
+const LISTED: GraphCollection<SdkMessage, ListedMessage> = {
   page: createMessageCollectionResponseFromDiscriminatorValue,
   headers: BY_IMMUTABLE_ID,
   parse: microsoftMessages.parseListed,
 }
-const ENVELOPES: Graph.Collection<Graph.Message, Mail.Envelope> = {
+const ENVELOPES: GraphCollection<SdkMessage, Envelope> = {
   page: createMessageCollectionResponseFromDiscriminatorValue,
   headers: TEXT_BY_IMMUTABLE_ID,
   parse: microsoftMessages.parseEnvelope,
 }
-const SENT: Graph.Collection<Graph.Message, Mail.SentEnvelope> = {
+const SENT: GraphCollection<SdkMessage, SentEnvelope> = {
   page: createMessageCollectionResponseFromDiscriminatorValue,
   parse: microsoftMessages.parseSent,
 }
 
 /** A listing of one folder's unread mail, by the folder's id. */
-type FolderListing = Mail.Listing & {
+type FolderListing = Listing & {
   folder: string
   /** Only messages received at or after this time (ISO 8601). */
   after?: string | undefined
 }
 
 /** A folder's unread messages as ids, as the first round of a judge page lists them. */
-type FolderIds = Graph.Collected<Mail.ListedMessage> & { folder: string }
+type FolderIds = Collected<ListedMessage> & { folder: string }
 
 /** What to read of each unread message, and how to parse it. */
 interface UnreadReading<Entry> {
-  fields: readonly (keyof Graph.Message)[]
-  collection: Graph.Collection<Graph.Message, Entry>
+  fields: readonly (keyof SdkMessage)[]
+  collection: GraphCollection<SdkMessage, Entry>
   expand?: string[]
 }
 
@@ -135,10 +157,10 @@ function unreadQuery<Entry>(
 
 /** The unread messages of several folders, the first page of each in one batch. */
 function readEachUnread<Entry>(
-  session: Graph.Session,
+  session: GraphSession,
   { folders, ...listing }: Omit<FolderListing, 'folder'> & { folders: readonly string[] },
   reading: UnreadReading<Entry>,
-): Promise<(Graph.Collected<Entry> & { folder: string })[]> {
+): Promise<(Collected<Entry> & { folder: string })[]> {
   const readings = folders.map(folder => ({
     folder,
     request: session.api.me.mailFolders
@@ -150,10 +172,10 @@ function readEachUnread<Entry>(
 
 /** The unread messages of one folder, as a listing goes on from where a request ended. */
 async function readUnread<Entry>(
-  session: Graph.Session,
+  session: GraphSession,
   listing: FolderListing,
   reading: UnreadReading<Entry>,
-): Promise<Graph.Collected<Entry>> {
+): Promise<Collected<Entry>> {
   const page = await session.api.me.mailFolders
     .byMailFolderId(listing.folder)
     .messages.get(unreadQuery(listing, reading))
@@ -161,7 +183,7 @@ async function readUnread<Entry>(
 }
 
 /** Messages of several folders as one listing: each message once, newest first. */
-function newestFirst<Entry extends Mail.ListedMessage>(entries: readonly Entry[]): Entry[] {
+function newestFirst<Entry extends ListedMessage>(entries: readonly Entry[]): Entry[] {
   return uniqueById(entries).toSorted(
     (first, second) => Date.parse(second.receivedAt) - Date.parse(first.receivedAt),
   )
@@ -186,7 +208,7 @@ function pageScope(
 }
 
 /** The request for the newest messages of a conversation, across folders. */
-function conversationRequest(api: Graph.Api, conversationId: string): Graph.Request {
+function conversationRequest(api: SdkApi, conversationId: string): SdkRequest {
   const escaped = conversationId.replaceAll("'", "''")
   return api.me.messages.toGetRequestInformation({
     queryParameters: {
@@ -205,9 +227,9 @@ function conversationRequest(api: Graph.Api, conversationId: string): Graph.Requ
  * The messages of a conversation from Graph's answer, or `failed` (logged) when Graph
  * refused it.
  */
-function conversationOf(answer: Graph.Answer | undefined): Graph.Message[] | 'failed' {
+function conversationOf(answer: GraphAnswer | undefined): SdkMessage[] | 'failed' {
   try {
-    const page = answer?.read<Graph.MessageCollectionResponse>(
+    const page = answer?.read<SdkMessageCollectionResponse>(
       createMessageCollectionResponseFromDiscriminatorValue,
     )
     return page?.value ?? []
@@ -224,15 +246,15 @@ function conversationOf(answer: Graph.Answer | undefined): Graph.Message[] | 'fa
  * refreshed.
  */
 async function loadConversations(
-  session: Graph.Session,
+  session: GraphSession,
   conversationIds: readonly string[],
-): Promise<Mail.LoadedThreads> {
+): Promise<LoadedThreads> {
   const answers = await session.batch([
     ...microsoftFolders.wellKnownLookups(session.api, HIDDEN_FOLDERS),
     ...conversationIds.map(id => conversationRequest(session.api, id)),
   ])
   const hiddenFolderIds = microsoftFolders.wellKnownIds(HIDDEN_FOLDERS, answers)
-  const loaded: Mail.LoadedThreads = { threads: [], finished: [] }
+  const loaded: LoadedThreads = { threads: [], finished: [] }
   let failures = 0
   for (const [index, conversationId] of conversationIds.entries()) {
     const messages = conversationOf(answers[HIDDEN_FOLDERS.length + index])
@@ -265,14 +287,14 @@ async function loadConversations(
  * messages of one second than a request holds).
  */
 async function listFolderIds(
-  session: Graph.Session,
+  session: GraphSession,
   first: FolderIds,
   limit: number,
-): Promise<Mail.ListedMessage[]> {
-  const found = new Map<string, Mail.ListedMessage>()
-  let read: Graph.Collected<Mail.ListedMessage> | undefined = first
+): Promise<ListedMessage[]> {
+  const found = new Map<string, ListedMessage>()
+  let read: Collected<ListedMessage> | undefined = first
   while (read) {
-    const { entries, more }: Graph.Collected<Mail.ListedMessage> = read
+    const { entries, more }: Collected<ListedMessage> = read
     const fresh = entries.filter(entry => !found.has(entry.id))
     for (const entry of fresh) {
       found.set(entry.id, entry)
@@ -293,7 +315,7 @@ async function listFolderIds(
 }
 
 /** The ids of the newest `limit` unread messages across the folders with unread mail. */
-async function listIds(session: Graph.Session, limit: number): Promise<Mail.ListedMessage[]> {
+async function listIds(session: GraphSession, limit: number): Promise<ListedMessage[]> {
   const folders = await microsoftFolders.unreadFolderIds(session)
   const firsts = await readEachUnread(
     session,
@@ -310,8 +332,8 @@ async function listIds(session: Graph.Session, limit: number): Promise<Mail.List
  * messages and when its oldest message was received, so texts are read only for those.
  */
 async function scopeOf(
-  session: Graph.Session,
-  listing: Mail.Listing,
+  session: GraphSession,
+  listing: Listing,
 ): Promise<{ folders: string[]; after: string | undefined }> {
   const folders = await microsoftFolders.unreadFolderIds(session)
   if (folders.length <= 1) {
@@ -334,7 +356,7 @@ async function scopeOf(
  * page shorter, and the page still holds every unread message from its oldest one up to
  * `before`, which the sync relies on.
  */
-async function readPage(session: Graph.Session, listing: Mail.Listing): Promise<Mail.Envelope[]> {
+async function readPage(session: GraphSession, listing: Listing): Promise<Envelope[]> {
   const { folders, after } = await scopeOf(session, listing)
   const pages = await readEachUnread(
     session,
@@ -352,7 +374,7 @@ async function readPage(session: Graph.Session, listing: Mail.Listing): Promise<
  * revoked, which signing in again fixes; any other 403 (a send restriction) is not. Anything
  * else (400, 404 for a message that is gone, 429, 503) was refused before sending.
  */
-function sendFailure({ status, code }: Graph.Refusal): Mail.ProviderErrorKind {
+function sendFailure({ status, code }: GraphRefusal): ProviderErrorKind {
   if (status === undefined) {
     return 'uncertain'
   }
@@ -366,7 +388,7 @@ function sendFailure({ status, code }: Graph.Refusal): Mail.ProviderErrorKind {
 }
 
 /** The error for a refused send: what it means, with what Graph said for the server log. */
-function sendRefused(refusal: Graph.Refusal): Error {
+function sendRefused(refusal: GraphRefusal): Error {
   return new MailError(
     sendFailure(refusal),
     `Microsoft Graph refused a send with ${graphClient.said(refusal)}`,
@@ -374,7 +396,7 @@ function sendRefused(refusal: Graph.Refusal): Error {
 }
 
 /** Participants as Graph's recipients. */
-function recipients(list: readonly Inbox.Participant[]): Graph.Recipient[] {
+function recipients(list: readonly Participant[]): SdkRecipient[] {
   return list.map(({ name, email }) => ({ emailAddress: { name, address: email } }))
 }
 
@@ -382,11 +404,11 @@ function recipients(list: readonly Inbox.Participant[]): Graph.Recipient[] {
 const SEND = { headers: BY_IMMUTABLE_ID, options: graphClient.retryOnlyUnprocessed }
 
 /** Creates the Microsoft Graph mail provider. */
-function createMicrosoftProvider(): Mail.Provider {
+function createMicrosoftProvider(): MailProvider {
   const { withSession } = graphClient
 
   async function setRead(
-    connection: Mail.Connection,
+    connection: Connection,
     messageIds: readonly string[],
     read: boolean,
   ): Promise<void> {
@@ -404,7 +426,7 @@ function createMicrosoftProvider(): Mail.Provider {
       for (const answer of answers) {
         // A message deleted in the meantime has nothing left to mark; any other refusal throws
         if (answer.status !== httpStatus.notFound) {
-          answer.read<Graph.Message>(createMessageFromDiscriminatorValue)
+          answer.read<SdkMessage>(createMessageFromDiscriminatorValue)
         }
       }
     })
@@ -416,8 +438,8 @@ function createMicrosoftProvider(): Mail.Provider {
    * refused it before acting, so nothing is sent twice.
    */
   async function reply(
-    connection: Mail.Connection,
-    { messageId, body, to, cc }: Mail.OutgoingReply,
+    connection: Connection,
+    { messageId, body, to, cc }: OutgoingReply,
   ): Promise<void> {
     await withSession(
       connection,
@@ -435,8 +457,8 @@ function createMicrosoftProvider(): Mail.Provider {
 
   /** Graph includes the original's attachments and puts the note above it. */
   async function forward(
-    connection: Mail.Connection,
-    { messageId, to, note }: Mail.OutgoingForward,
+    connection: Connection,
+    { messageId, to, note }: OutgoingForward,
   ): Promise<void> {
     await withSession(
       connection,

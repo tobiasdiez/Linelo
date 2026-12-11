@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { CalendarSuggestion, DecisionVerb } from '#shared/api/calendar'
 import DecisionButtons from './DecisionButtons.vue'
 import formatEventTime from '~/utils/format-event-time'
 
@@ -10,7 +11,7 @@ const {
   busy = false,
   pending = undefined,
 } = defineProps<{
-  suggestion: Calendar.Suggestion
+  suggestion: CalendarSuggestion
   /** The day the row is shown on, for events that started before it. */
   day: string
   timeZone: string
@@ -19,12 +20,12 @@ const {
   /** A decision is being carried out: the buttons stay focusable, but do nothing. */
   busy?: boolean
   /** The decision being carried out, shown with a spinner. */
-  pending?: Calendar.DecisionVerb
+  pending?: DecisionVerb
 }>()
 
 const emit = defineEmits<{
   activate: []
-  decide: [decision: Calendar.DecisionVerb]
+  decide: [decision: DecisionVerb]
 }>()
 
 const time = computed(() => formatEventTime.timeRange(suggestion.event, { timeZone, day }))

@@ -1,3 +1,5 @@
+import type { CalendarEvent } from '../api/calendar'
+
 /*
  * Times and dates of the calendar, shared by the server and the app: calendar dates are
  * `YYYY-MM-DD`, instants ISO 8601 in UTC.
@@ -41,7 +43,7 @@ function utcTime(instant: string): { dateTime: string; timeZone: string } {
  * dates [D, E) spans [D 12:00Z, E 12:00Z - 1 day]: inside a range of local midnights
  * exactly when its dates are, for any zone between UTC-12 and UTC+12 (the 12-hour rule).
  */
-function spanOf(event: Pick<Calendar.Event, 'start' | 'end' | 'allDay'>): {
+function spanOf(event: Pick<CalendarEvent, 'start' | 'end' | 'allDay'>): {
   start: number
   end: number
 } {
@@ -53,7 +55,7 @@ function spanOf(event: Pick<Calendar.Event, 'start' | 'end' | 'allDay'>): {
 }
 
 /** Sorts events by where they start, all-day events at midday UTC. */
-function byStart<Item>(items: readonly Item[], eventOf: (item: Item) => Calendar.Event): Item[] {
+function byStart<Item>(items: readonly Item[], eventOf: (item: Item) => CalendarEvent): Item[] {
   return items.toSorted(
     (first, second) => spanOf(eventOf(first)).start - spanOf(eventOf(second)).start,
   )

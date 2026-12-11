@@ -1,3 +1,11 @@
+import type {
+  InboxResponse,
+  InboxSyncRequest,
+  InboxSyncResponse,
+  QueueItem,
+} from '#shared/api/inbox'
+import type { ApiErrorReason } from '#shared/api/error'
+import type { MeResponse } from '#shared/api/me'
 import httpStatus from '#shared/utils/http-status'
 import inboxBuilders from '~/data/inbox-builders'
 import isRecord from '#shared/utils/is-record'
@@ -21,14 +29,14 @@ type MailboxRequest =
 
 interface FakeInboxApi {
   /** Answers `GET /api/me`, which the auth middleware asks when no user is known yet. */
-  me: { answer: () => Inbox.MeResponse | Response }
+  me: { answer: () => MeResponse | Response }
   /**
    * Answers `GET /api/inbox`; the queue's background refills ask it too. A list of items
    * is the queue with nothing left to prepare.
    */
-  inbox: { answer: Answer<Inbox.QueueItem[] | Inbox.InboxResponse, { start: boolean }> }
+  inbox: { answer: Answer<QueueItem[] | InboxResponse, { start: boolean }> }
   /** Answers `POST /api/inbox/sync`: `more` for a starting batch and `done` otherwise, unless replaced. */
-  sync: { answer: Answer<Inbox.SyncResponse, Inbox.SyncRequest> }
+  sync: { answer: Answer<InboxSyncResponse, InboxSyncRequest> }
   /** Answers `POST /api/mail/read`. */
   read: MailEndpoint
   /** Answers `POST /api/mail/reply`. */
@@ -56,7 +64,7 @@ interface FakeInboxApi {
 }
 
 /** A sync step that left nothing to judge. */
-const DONE: Inbox.SyncResponse = { status: 'done' }
+const DONE: InboxSyncResponse = { status: 'done' }
 
 /**
  * Starts a new session of the inbox, as a sign-in does, and returns its token: none of the
@@ -85,7 +93,7 @@ function reconnectResponse(): Response {
     {
       statusCode: httpStatus.unauthorized,
       statusMessage: 'Sign in again',
-      data: { reason: 'reconnect' satisfies Inbox.ApiErrorReason },
+      data: { reason: 'reconnect' satisfies ApiErrorReason },
     },
     { status: httpStatus.unauthorized },
   )
@@ -117,7 +125,7 @@ function uncertainResponse(): Response {
     {
       statusCode: httpStatus.gatewayTimeout,
       statusMessage: 'Not confirmed by the mailbox',
-      data: { reason: 'uncertain' satisfies Inbox.ApiErrorReason },
+      data: { reason: 'uncertain' satisfies ApiErrorReason },
     },
     { status: httpStatus.gatewayTimeout },
   )
@@ -153,7 +161,7 @@ async function settle(): Promise<void> {
   }
 }
 
-function asInboxResponse(answer: Inbox.QueueItem[] | Inbox.InboxResponse): Inbox.InboxResponse {
+function asInboxResponse(answer: QueueItem[] | InboxResponse): InboxResponse {
   return Array.isArray(answer) ? { items: answer, preparing: false } : answer
 }
 
@@ -211,7 +219,7 @@ function mailboxLane() {
  * (read state, reply, forward), recording what the app sent. It serves one session of the
  * inbox, which it starts: seed the queue after it.
  */
-function fakeInboxApi(items: Inbox.QueueItem[]): FakeInboxApi {
+function fakeInboxApi(items: QueueItem[]): FakeInboxApi {
   const session = startSession()
   const read = recordedEndpoint('/api/mail/read')
   const reply = recordedEndpoint('/api/mail/reply')

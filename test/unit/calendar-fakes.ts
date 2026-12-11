@@ -1,4 +1,16 @@
 import * as schema from '#server/db/schema'
+import type {
+  CalendarAccount,
+  CalendarContext,
+  CalendarProvider,
+  DetailedEvent,
+  EventContent,
+  Outcome,
+  SeriesWithContent,
+  SourceReader,
+} from '#server/calendar/types'
+import type { CalendarEvent } from '#shared/api/calendar'
+import type { Gone } from '#shared/utils/is-gone'
 import MailError from '#server/mail/mail-error'
 import calendarTime from '#shared/utils/calendar-time'
 import mailFakes from './mail-fakes'
@@ -6,7 +18,7 @@ import testDatabase from './test-database'
 import { vi } from 'vite-plus/test'
 
 /** An event of a calendar; times as UTC instants. */
-function event(overrides: Partial<Calendar.Event> & { id: string }): Calendar.Event {
+function event(overrides: Partial<CalendarEvent> & { id: string }): CalendarEvent {
   return {
     iCalUId: `${overrides.id}-ical`,
     title: overrides.id,
@@ -22,7 +34,7 @@ function event(overrides: Partial<Calendar.Event> & { id: string }): Calendar.Ev
 }
 
 /** A single event with the content of its copy. */
-function detailed(source: Calendar.Event): Calendar.DetailedEvent {
+function detailed(source: CalendarEvent): DetailedEvent {
   return {
     ...source,
     seriesMaster: false,
@@ -39,8 +51,8 @@ function detailed(source: Calendar.Event): Calendar.DetailedEvent {
 
 /** A weekly series whose copy starts at `start`. */
 function series(
-  overrides: Partial<Calendar.SeriesWithContent> & { id: string; start?: string; end?: string },
-): Calendar.SeriesWithContent {
+  overrides: Partial<SeriesWithContent> & { id: string; start?: string; end?: string },
+): SeriesWithContent {
   const { start = '2026-11-19T09:30:00Z', end = '2026-11-19T10:30:00Z', ...rest } = overrides
   const recurrence = {
     pattern: { type: 'weekly', interval: 1, daysOfWeek: ['thursday'] },
@@ -66,16 +78,16 @@ function series(
 }
 
 interface FakeCalendar {
-  events: Calendar.Event[]
+  events: CalendarEvent[]
   /** What `getEvents` answers; defaults to `detailed` of the listed event. */
-  details: Map<string, Calendar.DetailedEvent>
-  series: Map<string, Calendar.SeriesWithContent>
+  details: Map<string, DetailedEvent>
+  series: Map<string, SeriesWithContent>
   /** Makes every call to the calendar fail. */
   failure?: Error
 }
 
 interface Copy {
-  content: Calendar.EventContent
+  content: EventContent
   version: number
   transactionId: string
 }
@@ -83,7 +95,7 @@ interface Copy {
 /** A provider whose calendars and copies the test controls, with spies on every call. */
 function fakeProvider() {
   const calendars = new Map<string, FakeCalendar>()
-  const main: Calendar.Event[] = []
+  const main: CalendarEvent[] = []
   const copies = new Map<string, Copy>()
   const deletedOccurrences: string[] = []
   let created = 0
@@ -112,7 +124,7 @@ function fakeProvider() {
     return found
   }
 
-  function copyEvent(id: string, copy: Copy): Calendar.Event {
+  function copyEvent(id: string, copy: Copy): CalendarEvent {
     return event({
       id,
       title: copy.content.subject,
@@ -123,7 +135,7 @@ function fakeProvider() {
     })
   }
 
-  function detailedOf(source: FakeCalendar, id: string): Calendar.DetailedEvent | Calendar.Gone {
+  function detailedOf(source: FakeCalendar, id: string): DetailedEvent | Gone {
     const listed = source.events.find(entry => entry.id === id)
     const found = source.details.get(id) ?? (listed && detailed(listed))
     if (found) {
@@ -137,7 +149,7 @@ function fakeProvider() {
 
   const provider = {
     calendarScopes: ['Calendars.ReadWrite'],
-    listCalendars: vi.fn<Calendar.Provider['listCalendars']>(async () => [
+    listCalendars: vi.fn<CalendarProvider['listCalendars']>(async () => [
       { externalId: 'calendar-main', name: 'Calendar', isDefault: true },
       ...[...calendars.keys()].map(externalId => ({
         externalId,
@@ -145,13 +157,13 @@ function fakeProvider() {
         isDefault: false,
       })),
     ]),
-    reader: vi.fn<Calendar.Provider['reader']>((_connection, calendarId) => ({
-      listEvents: vi.fn<Calendar.SourceReader['listEvents']>(async range =>
+    reader: vi.fn<CalendarProvider['reader']>((_connection, calendarId) => ({
+      listEvents: vi.fn<SourceReader['listEvents']>(async range =>
         readable(calendarId).events.filter(
           entry => entry.start < range.to && entry.end > range.from,
         ),
       ),
-      getSeries: vi.fn<Calendar.SourceReader['getSeries']>(async ids => {
+      getSeries: vi.fn<SourceReader['getSeries']>(async ids => {
         const source = readable(calendarId)
         return ids.flatMap(id => {
           const found = source.series.get(id)
@@ -162,29 +174,29 @@ function fakeProvider() {
           return [rest]
         })
       }),
-      getSeriesContent: vi.fn<Calendar.SourceReader['getSeriesContent']>(async ids => {
+      getSeriesContent: vi.fn<SourceReader['getSeriesContent']>(async ids => {
         const source = readable(calendarId)
         return ids.flatMap(id => {
           const found = source.series.get(id)
           return found ? [found] : []
         })
       }),
-      getEvents: vi.fn<Calendar.SourceReader['getEvents']>(async ids => {
+      getEvents: vi.fn<SourceReader['getEvents']>(async ids => {
         const source = readable(calendarId)
         return ids.map(id => detailedOf(source, id))
       }),
     })),
-    listMainEvents: vi.fn<Calendar.Provider['listMainEvents']>(async (_connection, range) => [
+    listMainEvents: vi.fn<CalendarProvider['listMainEvents']>(async (_connection, range) => [
       ...main.filter(entry => entry.start < range.to && entry.end > range.from),
       ...[...copies.entries()].map(([id, copy]) => copyEvent(id, copy)),
     ]),
-    getMainEvents: vi.fn<Calendar.Provider['getMainEvents']>(async (_connection, ids) =>
+    getMainEvents: vi.fn<CalendarProvider['getMainEvents']>(async (_connection, ids) =>
       ids.map(id => {
         const copy = copies.get(id)
         return copy ? copyEvent(id, copy) : { id, gone: true }
       }),
     ),
-    createEvent: vi.fn<Calendar.Provider['createEvent']>(
+    createEvent: vi.fn<CalendarProvider['createEvent']>(
       async (_connection, content, transactionId) => {
         const existing = [...copies.entries()].find(
           ([, copy]) => copy.transactionId === transactionId,
@@ -204,7 +216,7 @@ function fakeProvider() {
         }
       },
     ),
-    updateEvent: vi.fn<Calendar.Provider['updateEvent']>(async (_connection, eventId, content) => {
+    updateEvent: vi.fn<CalendarProvider['updateEvent']>(async (_connection, eventId, content) => {
       const copy = copies.get(eventId)
       if (!copy) {
         throw new MailError('unavailable', 'No such copy')
@@ -213,19 +225,19 @@ function fakeProvider() {
       copy.version += 1
       return { version: `copy-v${copy.version}` }
     }),
-    deleteEvent: vi.fn<Calendar.Provider['deleteEvent']>(async (_connection, eventId) => {
+    deleteEvent: vi.fn<CalendarProvider['deleteEvent']>(async (_connection, eventId) => {
       if (!copies.delete(eventId)) {
         deletedOccurrences.push(eventId)
       }
     }),
-    findOccurrence: vi.fn<Calendar.Provider['findOccurrence']>(
+    findOccurrence: vi.fn<CalendarProvider['findOccurrence']>(
       async (_connection, { seriesId, date }) =>
         copies.has(seriesId) ? `${seriesId}@${date}` : undefined,
     ),
-  } satisfies Calendar.Provider
+  } satisfies CalendarProvider
 
   /** The user edits the copy in Outlook: its version changes. */
-  function editCopy(id: string, content: Partial<Calendar.EventContent>): void {
+  function editCopy(id: string, content: Partial<EventContent>): void {
     const copy = copies.get(id)
     if (!copy) {
       throw new Error(`The test has no copy ${id}`)
@@ -270,7 +282,7 @@ async function calendarSetup() {
   const maraId = mara.id
   const maraAccountId = maraAccount.id
   const fake: FakeProvider = fakeProvider()
-  const account: Calendar.Account = {
+  const account: CalendarAccount = {
     providerId: 'microsoft',
     provider: fake.provider,
     connection: mailFakes.connection(maraAccount.id),
@@ -291,7 +303,7 @@ async function calendarSetup() {
     return row.id
   }
 
-  function dependencies(now: Date): Calendar.Context {
+  function dependencies(now: Date): CalendarContext {
     return { db, accounts: [account], main: account, now }
   }
 
@@ -308,7 +320,7 @@ async function calendarSetup() {
 }
 
 /** The body of a result; a refusal fails the test with its message. */
-function bodyOf<Body>(outcome: Calendar.Outcome<Body>): Body {
+function bodyOf<Body>(outcome: Outcome<Body>): Body {
   if ('refusal' in outcome) {
     throw new Error(`Refused (${outcome.refusal}): ${outcome.message}`)
   }

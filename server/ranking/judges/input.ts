@@ -1,3 +1,6 @@
+import type { Facts, JudgeInput } from '../types'
+import type { Envelope } from '../../mail/types'
+import type { Participant } from '#shared/api/inbox'
 import facts from '../facts'
 import participants from '#shared/utils/participants'
 
@@ -11,15 +14,15 @@ function others(count: number): string {
 }
 
 /** How the message is addressed, as a phrase: "to the reader alone, 2 others in Cc". */
-function addressedPhrase(envelope: Mail.Envelope, owner: Inbox.Participant): string {
-  function notOwner(entry: Inbox.Participant): boolean {
+function addressedPhrase(envelope: Envelope, owner: Participant): string {
+  function notOwner(entry: Participant): boolean {
     return !participants.isSameAddress(entry, owner)
   }
   const toOthers = envelope.to.filter(entry => notOwner(entry)).length
   const ccOthers = envelope.cc.filter(entry => notOwner(entry)).length
   // To nobody by name: undisclosed recipients, as many newsletters are sent
   const toWhom = toOthers === 0 ? 'to nobody by name' : `to ${others(toOthers)}`
-  const phrases: Record<Ranking.Facts['addressing'], string> = {
+  const phrases: Record<Facts['addressing'], string> = {
     alone: 'to the reader alone',
     withOthers: `to the reader and ${others(toOthers)}`,
     cc: `${toWhom}, the reader in Cc`,
@@ -33,7 +36,7 @@ function addressedPhrase(envelope: Mail.Envelope, owner: Inbox.Participant): str
  * What the judge is shown: the reader's name, the sender's name (never an address) and
  * domain, how the mail is addressed, the subject and the message's own complete text.
  */
-function judgeInput(envelope: Mail.Envelope, owner: Inbox.Participant): Ranking.JudgeInput {
+function judgeInput(envelope: Envelope, owner: Participant): JudgeInput {
   const { from } = envelope
   return {
     reader: owner.name,

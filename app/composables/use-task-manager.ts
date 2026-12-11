@@ -1,4 +1,6 @@
-interface TaskRequest extends Inbox.TaskDraft {
+import type { TaskDraft } from '#shared/api/inbox'
+
+interface TaskRequest extends TaskDraft {
   /** The thread the task was created from, so the task can link back to it. */
   threadId: string
 }

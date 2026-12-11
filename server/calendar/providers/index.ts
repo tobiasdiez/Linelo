@@ -1,3 +1,4 @@
+import type { CalendarProvider } from '../types'
 import createDemoCalendarProvider from './demo'
 import createMicrosoftCalendarProvider from './microsoft'
 
@@ -8,7 +9,7 @@ const demo = import.meta.dev ? createDemoCalendarProvider() : undefined
 const calendarProviders = {
   microsoft: createMicrosoftCalendarProvider(),
   ...(demo ? { demo } : {}),
-} satisfies Record<string, Calendar.Provider>
+} satisfies Record<string, CalendarProvider>
 
 /** Forgets the demo calendars' copies, for a fresh demo sign-in. */
 function resetDemo(): void {

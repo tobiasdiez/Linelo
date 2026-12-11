@@ -1,14 +1,15 @@
 import { describe, expect, it } from 'vite-plus/test'
+import type { Tier } from '#shared/api/inbox'
 import order from '#server/ranking/order'
 
 interface Entry {
   id: string
-  tier: Ranking.Tier
+  tier: Tier
   heavy: boolean
 }
 
 /** Entries from a pattern such as `H H l`: `H` heavy, `l` light; all in the high tier unless given. */
-function entries(pattern: string, tier: Ranking.Tier = 'high'): Entry[] {
+function entries(pattern: string, tier: Tier = 'high'): Entry[] {
   return pattern
     .split(' ')
     .map((kind, index) => ({ id: `${kind}${index}`, tier, heavy: kind === 'H' }))

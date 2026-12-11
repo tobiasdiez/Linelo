@@ -1,3 +1,6 @@
+import type { AddressKey, Correspondents, Judge } from './types'
+import type { Envelope, Mailbox } from '../mail/types'
+import type { InboxSyncResponse, StepResult } from '#shared/api/inbox'
 import type { mailboxProfiles, unreadMessages } from '../db/schema'
 import calendarTime from '#shared/utils/calendar-time'
 import type createDatabase from '../db/client'
@@ -64,9 +67,9 @@ const DEFAULT_LIMITS: Limits = {
 
 interface Dependencies {
   db: ReturnType<typeof createDatabase>['db']
-  key: Ranking.AddressKey
+  key: AddressKey
   /** The judge for this mailbox; `undefined` ranks by the rules alone. */
-  judge: Ranking.Judge | undefined
+  judge: Judge | undefined
   now: () => Date
   limits?: Partial<Limits>
   /** Ends the step early, as its budget does. */
@@ -77,13 +80,13 @@ interface Dependencies {
 
 /** One step: what it works with, and when it has to stop. */
 interface Run extends Dependencies {
-  mailbox: Mail.Mailbox
+  mailbox: Mailbox
   accountId: string
   limits: Limits
   startedAt: number
   /** Aborted when the budget ran out. */
   signal: AbortSignal
-  correspondents: Ranking.Correspondents
+  correspondents: Correspondents
   /** What the judge answered for in this step, and the input tokens it reported. */
   judged: { messages: number; inputTokens: number }
 }
@@ -121,7 +124,7 @@ async function mapPool<Item, Result>(
 }
 
 /** Recomputes the score of every row with facts, with these correspondents and the current weights. */
-async function recompute(run: Run, correspondents: Ranking.Correspondents): Promise<void> {
+async function recompute(run: Run, correspondents: Correspondents): Promise<void> {
   const rows = await indexStore.scoredRows(run.db, run.accountId)
   const now = run.now()
   const scores = rows.map(row => ({
@@ -143,11 +146,7 @@ async function recompute(run: Run, correspondents: Ranking.Correspondents): Prom
  * anew), or (not in a starting batch) when the scan is a day old. A scan, or weights of
  * another version, recompute the scores; the profile is written once that succeeded.
  */
-async function updateStanding(
-  run: Run,
-  profile: Profile,
-  start: boolean,
-): Promise<Ranking.Correspondents> {
+async function updateStanding(run: Run, profile: Profile, start: boolean): Promise<Correspondents> {
   const factsCheck = facts.check(run.key)
   const factsChanged = profile.factsCheck !== factsCheck
   const scannedAt = profile.sentScannedAt?.getTime()
@@ -222,7 +221,7 @@ function keptAnswers(row: Row | undefined): Pick<JudgedRow, 'answers' | 'judge' 
  */
 async function answersFor(
   run: Run,
-  envelope: Mail.Envelope,
+  envelope: Envelope,
   row: Row | undefined,
 ): Promise<Pick<JudgedRow, 'answers' | 'judge' | 'triedAt'>> {
   const kept = keptAnswers(row)
@@ -246,7 +245,7 @@ async function answersFor(
 /** Facts, the judge's answers when they are due, and the score of one message, written together. */
 async function judgeOne(
   run: Run,
-  { envelope, row, work }: { envelope: Mail.Envelope; row: Row | undefined; work: Work },
+  { envelope, row, work }: { envelope: Envelope; row: Row | undefined; work: Work },
 ): Promise<JudgedRow> {
   const owner = run.mailbox.connection.account.address
   const messageFacts = facts.of(envelope, { owner, key: run.key })
@@ -276,7 +275,7 @@ async function judgeOne(
  */
 function missingFrom(
   run: Run,
-  envelopes: readonly Mail.Envelope[],
+  envelopes: readonly Envelope[],
   before: Date | undefined,
 ): Promise<string[]> {
   const oldest = envelopes.at(-1)
@@ -319,7 +318,7 @@ async function judgePage(run: Run, before: Date | undefined): Promise<Set<string
 }
 
 /** Judge pages from the newest row that needs one, while time is left; `done` when none is left. */
-async function judgeWhileTimeLeft(run: Run): Promise<Ranking.StepResult> {
+async function judgeWhileTimeLeft(run: Run): Promise<StepResult> {
   while (timeLeft(run)) {
     // eslint-disable-next-line eslint/no-await-in-loop
     const next = await indexStore.nextToJudge(run.db, run.accountId, judgeTerms(run))
@@ -341,7 +340,7 @@ async function judgeWhileTimeLeft(run: Run): Promise<Ranking.StepResult> {
 }
 
 /** Runs the step once the lease is held. */
-async function runStep(run: Run, start: boolean): Promise<Ranking.StepResult> {
+async function runStep(run: Run, start: boolean): Promise<StepResult> {
   const profile = await indexStore.profile(run.db, run.accountId)
   if (!profile) {
     throw new Error('The mailbox profile is missing after creating it')
@@ -368,10 +367,10 @@ function logJudged(run: Run): void {
  * page of the newest 50 unread messages, then the step ends, so the page can show a message.
  */
 async function step(
-  mailbox: Mail.Mailbox,
+  mailbox: Mailbox,
   dependencies: Dependencies,
   { start }: { start: boolean },
-): Promise<Ranking.StepResult> {
+): Promise<StepResult> {
   const limits = { ...DEFAULT_LIMITS, ...dependencies.limits }
   const { db, key, now } = dependencies
   const accountId = mailbox.connection.account.id
@@ -406,15 +405,15 @@ async function step(
  * steps settle before a failure is passed on, so none is left running.
  */
 async function stepAll(
-  mailboxes: readonly Mail.Mailbox[],
+  mailboxes: readonly Mailbox[],
   {
     judgeFor,
     ...dependencies
   }: Omit<Dependencies, 'judge'> & {
-    judgeFor: (mailbox: Mail.Mailbox) => Ranking.Judge | undefined
+    judgeFor: (mailbox: Mailbox) => Judge | undefined
   },
   { start }: { start: boolean },
-): Promise<Inbox.SyncResponse> {
+): Promise<InboxSyncResponse> {
   const settled = await Promise.allSettled(
     mailboxLookup
       .requireMailboxes(mailboxes)

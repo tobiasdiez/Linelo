@@ -1,5 +1,7 @@
 import * as schema from '#server/db/schema'
+import type { Answers, Facts, Judge } from '#server/ranking/types'
 import { describe, expect, it, vi } from 'vite-plus/test'
+import type { Envelope } from '#server/mail/types'
 import calendarTime from '#shared/utils/calendar-time'
 import { eq } from 'drizzle-orm'
 import indexStore from '#server/ranking/index-store'
@@ -24,7 +26,7 @@ function minutesAgo(minutes: number): string {
 }
 
 /** `count` unread messages, one a minute, the newest first. */
-function envelopes(count: number, prefix = 'm'): Mail.Envelope[] {
+function envelopes(count: number, prefix = 'm'): Envelope[] {
   return Array.from({ length: count }, (_, index) =>
     envelope(`${prefix}${index}`, { receivedAt: minutesAgo(index + 1) }),
   )
@@ -44,7 +46,7 @@ function clock(start: Date = NOW) {
 async function setup({
   unread = envelopes(1),
   judge = fakeJudge(),
-}: { unread?: Mail.Envelope[]; judge?: Ranking.Judge } = {}) {
+}: { unread?: Envelope[]; judge?: Judge } = {}) {
   const { db, accountIds } = await rankingFakes.database()
   const [accountId = ''] = accountIds
   const mailbox = rankingFakes.mailbox(accountId, { unread })
@@ -384,7 +386,7 @@ describe('ranking: one rule for what a row needs', () => {
 
     const { db, accountId } = await setup()
     const long = new Date(NOW.getTime() - MINUTES.listingAge * 2 * MS_PER_MINUTE)
-    const facts: Ranking.Facts = {
+    const facts: Facts = {
       senderKey: 'k',
       sameOrganisation: false,
       addressing: 'alone',
@@ -441,7 +443,7 @@ describe('ranking: one step at a time per mailbox', () => {
   it('answers busy while another step holds the lease, and goes ahead once it ran out', async () => {
     expect.hasAssertions()
 
-    const gate = Promise.withResolvers<Ranking.Answers>()
+    const gate = Promise.withResolvers<Answers>()
     const slow = fakeJudge(() => gate.promise)
     const { db, accountId, mailbox, dependencies, time } = await setup({ judge: slow })
 

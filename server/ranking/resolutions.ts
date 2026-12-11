@@ -1,3 +1,4 @@
+import type { Mailbox } from '../mail/types'
 import type createDatabase from '../db/client'
 import indexStore from './index-store'
 
@@ -18,7 +19,7 @@ interface Resolution {
   resolved: boolean
 }
 
-type MailAction<Request> = (mailboxes: readonly Mail.Mailbox[], request: Request) => Promise<void>
+type MailAction<Request> = (mailboxes: readonly Mailbox[], request: Request) => Promise<void>
 
 /**
  * Records a resolution, best effort: a failure is logged, and the mailbox stays the truth

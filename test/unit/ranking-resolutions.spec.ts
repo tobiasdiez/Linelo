@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vite-plus/test'
+import type { Participant } from '#shared/api/inbox'
 import indexStore from '#server/ranking/index-store'
 import outgoing from '#server/mail/outgoing'
 import rankingFakes from './ranking-fakes'
@@ -6,7 +7,7 @@ import readState from '#server/mail/read-state'
 import resolutions from '#server/ranking/resolutions'
 
 const { envelope, now: NOW } = rankingFakes
-const lena: Inbox.Participant = { name: 'Lena Hartmann', email: 'lena.hartmann@northwind.co' }
+const lena: Participant = { name: 'Lena Hartmann', email: 'lena.hartmann@northwind.co' }
 
 /** A mailbox synced to the end, with two unread messages. */
 async function setup() {

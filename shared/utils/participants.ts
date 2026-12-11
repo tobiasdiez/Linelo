@@ -1,19 +1,20 @@
+import type { Participant } from '../api/inbox'
 import emailAddress from './email-address'
 
-function addressKey(participant: Inbox.Participant): string {
+function addressKey(participant: Participant): string {
   return participant.email.toLowerCase()
 }
 
 /** Whether both participants have the same email address, ignoring case. */
-function isSameAddress(first: Inbox.Participant, second: Inbox.Participant): boolean {
+function isSameAddress(first: Participant, second: Participant): boolean {
   return addressKey(first) === addressKey(second)
 }
 
 /** Participants in order of first appearance, without duplicates and without `excluded`. */
 function unique(
-  list: readonly Inbox.Participant[],
-  excluded: readonly Inbox.Participant[] = [],
-): Inbox.Participant[] {
+  list: readonly Participant[],
+  excluded: readonly Participant[] = [],
+): Participant[] {
   const seen = new Set(excluded.map(participant => addressKey(participant)))
   return list.filter(participant => {
     const key = addressKey(participant)
@@ -29,7 +30,7 @@ function unique(
 const MAX_NAME_LENGTH = emailAddress.maxLength
 
 /** The participant with a name the server accepts: its address, when its name is longer than that. */
-function withSendableName(participant: Inbox.Participant): Inbox.Participant {
+function withSendableName(participant: Participant): Participant {
   return participant.name.length > MAX_NAME_LENGTH
     ? { name: participant.email, email: participant.email }
     : participant
@@ -40,7 +41,7 @@ function withSendableName(participant: Inbox.Participant): Inbox.Participant {
  * recipients, unknown senders and legacy Exchange addresses (`/o=ExchangeLabs/…`)
  * are left out, and a name too long to send is replaced by the address.
  */
-function withAddress(list: readonly Inbox.Participant[]): Inbox.Participant[] {
+function withAddress(list: readonly Participant[]): Participant[] {
   return list
     .filter(participant => emailAddress.isPlausible(participant.email))
     .map(participant => withSendableName(participant))

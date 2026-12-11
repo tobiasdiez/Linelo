@@ -1,3 +1,4 @@
+import type { CalendarEvent, CalendarSuggestion, TimeRange } from '#shared/api/calendar'
 import { describe, expect, it } from 'vite-plus/test'
 import calendarFakes from './calendar-fakes'
 import suggestions from '#server/calendar/suggestions'
@@ -10,13 +11,13 @@ const robotics = { id: 'source-robotics', name: 'Robotics Club' }
 const seminar = { id: 'source-seminar', name: 'Department seminar' }
 
 function suggest(
-  events: Calendar.Event[],
+  events: CalendarEvent[],
   {
     main = [],
     decided = new Set<string>(),
     range = WEEK,
-  }: { main?: Calendar.Event[]; decided?: Set<string>; range?: Calendar.Range } = {},
-): Calendar.Suggestion[] {
+  }: { main?: CalendarEvent[]; decided?: Set<string>; range?: TimeRange } = {},
+): CalendarSuggestion[] {
   return suggestions.suggest({
     range,
     now: NOW,
@@ -26,7 +27,7 @@ function suggest(
   })
 }
 
-function titles(list: Calendar.Suggestion[]): string[] {
+function titles(list: CalendarSuggestion[]): string[] {
   return list.map(entry => entry.event.title)
 }
 

@@ -1,3 +1,6 @@
+import type { DetailedEvent, EventContent, Series } from '../types'
+import type { SdkDateTimeTimeZone, SdkEvent, SdkPatternedRecurrence } from '../../microsoft/types'
+import type { CalendarEvent } from '#shared/api/calendar'
 import type { PatternedRecurrence as WirePatternedRecurrence } from '@microsoft/microsoft-graph-types'
 import calendarTime from '#shared/utils/calendar-time'
 import graphClient from '../../microsoft/graph-client'
@@ -6,7 +9,7 @@ import recurrenceSummary from '../recurrence-summary'
 import { serializePatternedRecurrence } from '@microsoft/msgraph-sdk/models/index.js'
 
 /*
- * Parses Graph's events into `Calendar.*`. Listings are asked for in UTC (no time zone
+ * Parses Graph's events into the calendar types. Listings are asked for in UTC (no time zone
  * preference), so every `dateTime` is a UTC wall time without an offset.
  */
 
@@ -20,7 +23,7 @@ const { DATE_LENGTH, HALF_DAY, isoInstant, utcTime } = calendarTime
  * A recurrence as Graph's JSON (dates as `2026-11-26`, not the SDK's `DateOnly`): copied
  * verbatim into the database and back into a copy's series.
  */
-function wireRecurrence(recurrence: Graph.PatternedRecurrence): WirePatternedRecurrence {
+function wireRecurrence(recurrence: SdkPatternedRecurrence): WirePatternedRecurrence {
   const json = graphClient.toJson(recurrence, serializePatternedRecurrence)
   return isRecord(json) ? json : {}
 }
@@ -29,7 +32,7 @@ function wireRecurrence(recurrence: Graph.PatternedRecurrence): WirePatternedRec
  * The instant of a UTC wall time such as `2026-11-19T17:00:00.0000000`, or `undefined`,
  * also for a wall time in another zone (Graph answers a created event in the zone it was given).
  */
-function utcInstant(value: Graph.DateTimeTimeZone | null | undefined): Date | undefined {
+function utcInstant(value: SdkDateTimeTimeZone | null | undefined): Date | undefined {
   const wallTime = value?.dateTime
   if (!wallTime || (value.timeZone && value.timeZone !== 'UTC')) {
     return undefined
@@ -44,7 +47,7 @@ function utcInstant(value: Graph.DateTimeTimeZone | null | undefined): Date | un
  * to UTC when asked for UTC; 12 hours later is the right date for zones between UTC-11
  * and UTC+12 (a documented limitation). A boundary in another zone is that zone's date.
  */
-function allDayDate(value: Graph.DateTimeTimeZone | null | undefined): string | undefined {
+function allDayDate(value: SdkDateTimeTimeZone | null | undefined): string | undefined {
   const zone = value?.timeZone ?? 'UTC'
   if (zone !== 'UTC') {
     return value?.dateTime?.slice(0, DATE_LENGTH)
@@ -59,7 +62,7 @@ function plainZone(zone: string | null | undefined): string | undefined {
 }
 
 /** Parses one event of a listing, or `undefined` when it lacks what the calendar needs. */
-function parseEvent(value: Graph.Event): Calendar.Event | undefined {
+function parseEvent(value: SdkEvent): CalendarEvent | undefined {
   if (!value.id) {
     return undefined
   }
@@ -100,7 +103,7 @@ function allDayTime(
   return { dateTime: `${date}T00:00:00`, timeZone: plainZone(zone) ?? 'UTC' }
 }
 
-function body(value: Graph.Event): Calendar.EventContent['body'] {
+function body(value: SdkEvent): EventContent['body'] {
   return {
     contentType: value.body?.contentType === 'text' ? 'text' : 'html',
     content: value.body?.content ?? '',
@@ -108,12 +111,12 @@ function body(value: Graph.Event): Calendar.EventContent['body'] {
 }
 
 /** A single event with the content of its copy: single events are copied from their UTC instants. */
-function parseDetailed(value: Graph.Event): Calendar.DetailedEvent | undefined {
+function parseDetailed(value: SdkEvent): DetailedEvent | undefined {
   const event = parseEvent(value)
   if (!event) {
     return undefined
   }
-  const content: Calendar.EventContent = {
+  const content: EventContent = {
     subject: event.title,
     body: body(value),
     start: event.allDay ? allDayTime(event.start, event.originalTimeZone) : utcTime(event.start),
@@ -136,12 +139,12 @@ function cancelledDates(entries: readonly string[] | null | undefined): string[]
  * The zone a series repeats in: the recurrence's own, else the event's. A legacy custom
  * zone falls back to UTC (`undefined`), so its copy may drift an hour across DST.
  */
-function recurrenceZone(value: Graph.Event): string | undefined {
+function recurrenceZone(value: SdkEvent): string | undefined {
   return plainZone(value.recurrence?.range?.recurrenceTimeZone ?? value.originalStartTimeZone)
 }
 
 /** A series master, read in UTC. */
-function parseSeries(value: Graph.Event): Calendar.Series | undefined {
+function parseSeries(value: SdkEvent): Series | undefined {
   if (!value.id || !value.recurrence) {
     return undefined
   }
@@ -162,7 +165,7 @@ function parseSeries(value: Graph.Event): Calendar.Series | undefined {
 
 /** A local wall time as Graph sent it in the series' zone, or `undefined`. */
 function zonedTime(
-  value: Graph.DateTimeTimeZone | null | undefined,
+  value: SdkDateTimeTimeZone | null | undefined,
 ): { dateTime: string; timeZone: string } | undefined {
   return value?.dateTime && value.timeZone
     ? { dateTime: value.dateTime, timeZone: value.timeZone }
@@ -170,7 +173,7 @@ function zonedTime(
 }
 
 /** The earliest occurrence of an `instances` page, with its times in the series' zone. */
-function firstOccurrence(entries: readonly Graph.Event[]): Graph.Event | undefined {
+function firstOccurrence(entries: readonly SdkEvent[]): SdkEvent | undefined {
   return entries
     .filter(entry => Boolean(entry.start?.dateTime))
     .toSorted((first, second) =>
@@ -186,10 +189,10 @@ function firstOccurrence(entries: readonly Graph.Event[]): Graph.Event | undefin
  * Without a next occurrence the master's own times (`zonedMaster`) and pattern are kept.
  */
 function seriesContent(
-  master: Graph.Event,
-  zonedMaster: Graph.Event,
-  next: Graph.Event | undefined,
-): Calendar.EventContent | undefined {
+  master: SdkEvent,
+  zonedMaster: SdkEvent,
+  next: SdkEvent | undefined,
+): EventContent | undefined {
   if (!master.recurrence) {
     return undefined
   }

@@ -1,3 +1,4 @@
+import type { Connection, MailProvider } from '#server/mail/types'
 import { describe, expect, it } from 'vite-plus/test'
 import createDemoProvider from '#server/mail/providers/demo'
 
@@ -5,7 +6,7 @@ const NOW = new Date('2026-10-12T10:30:00Z')
 /** Graph's length of a preview, which the demo mailbox imitates. */
 const PREVIEW_LENGTH = 255
 
-function connection(id: string): Mail.Connection {
+function connection(id: string): Connection {
   return {
     account: { id, address: { name: 'Mara Lindqvist', email: 'mara.lindqvist@northwind.co' } },
     accessToken: () => Promise.reject(new Error('The demo mailbox needs no token')),
@@ -23,7 +24,7 @@ const NEWEST_FIRST = [
   'thread-scan',
 ]
 
-async function unreadThreads(provider: Mail.Provider, mailbox: Mail.Connection, limit: number) {
+async function unreadThreads(provider: MailProvider, mailbox: Connection, limit: number) {
   const listed = await provider.listUnreadIds(mailbox, { limit })
   const { threads } = await provider.loadThreads(
     mailbox,

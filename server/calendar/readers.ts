@@ -1,3 +1,5 @@
+import type { CalendarAccount, SourceReader } from './types'
+import type { CalendarEvent, TimeRange } from '#shared/api/calendar'
 import MailError from '../mail/mail-error'
 import type { calendarSources } from '../db/schema'
 import uniqueById from '#shared/utils/unique-by-id'
@@ -9,7 +11,7 @@ type Source = Pick<
 >
 
 /** A reader for a source that cannot be read: every call fails, so the source counts as unreachable. */
-function unreadable(source: Source, why: string): Calendar.SourceReader {
+function unreadable(source: Source, why: string): SourceReader {
   function fail(): Promise<never> {
     return Promise.reject(new MailError('unavailable', `${source.name} cannot be read: ${why}`))
   }
@@ -17,7 +19,7 @@ function unreadable(source: Source, why: string): Calendar.SourceReader {
 }
 
 /** The account whose default calendar is the main calendar: the oldest one with a calendar adapter. */
-function mainAccount(accounts: readonly Calendar.Account[]): Calendar.Account {
+function mainAccount(accounts: readonly CalendarAccount[]): CalendarAccount {
   const [account] = accounts
   if (!account) {
     throw new MailError('consent', 'No connected account has a calendar')
@@ -28,8 +30,8 @@ function mainAccount(accounts: readonly Calendar.Account[]): Calendar.Account {
 /** The account that reads the source, if it is still connected. */
 function accountFor(
   source: Pick<Source, 'accountId'>,
-  accounts: readonly Calendar.Account[],
-): Calendar.Account | undefined {
+  accounts: readonly CalendarAccount[],
+): CalendarAccount | undefined {
   return accounts.find(({ connection }) => connection.account.id === source.accountId)
 }
 
@@ -39,7 +41,7 @@ function accountFor(
  * and ICS feeds plug in here as further kinds; `suggestions.ts`, `sync.ts` and
  * `decisions.ts` stay as they are.
  */
-function readerFor(source: Source, accounts: readonly Calendar.Account[]): Calendar.SourceReader {
+function readerFor(source: Source, accounts: readonly CalendarAccount[]): SourceReader {
   if (source.kind !== 'outlook') {
     return unreadable(source, `no reader for kind ${source.kind}`)
   }
@@ -55,17 +57,17 @@ function readerFor(source: Source, accounts: readonly Calendar.Account[]): Calen
  */
 async function readSources<Row extends Source & { id: string }>(
   sources: readonly Row[],
-  accounts: readonly Calendar.Account[],
-  ranges: readonly Calendar.Range[],
+  accounts: readonly CalendarAccount[],
+  ranges: readonly TimeRange[],
 ): Promise<{
-  reachable: { source: Row; reader: Calendar.SourceReader; events: Calendar.Event[] }[]
+  reachable: { source: Row; reader: SourceReader; events: CalendarEvent[] }[]
   unreachable: Row[]
 }> {
   const readers = sources.map(source => readerFor(source, accounts))
   const outcomes = await Promise.allSettled(
     readers.map(reader => Promise.all(ranges.map(range => reader.listEvents(range)))),
   )
-  const reachable: { source: Row; reader: Calendar.SourceReader; events: Calendar.Event[] }[] = []
+  const reachable: { source: Row; reader: SourceReader; events: CalendarEvent[] }[] = []
   const unreachable: Row[] = []
   for (const [index, source] of sources.entries()) {
     const outcome = outcomes[index]

@@ -1,5 +1,7 @@
 import * as schema from '#server/db/schema'
 import { describe, expect, it } from 'vite-plus/test'
+import type { Participant } from '#shared/api/inbox'
+import type { SentEnvelope } from '#server/mail/types'
 import calendarTime from '#shared/utils/calendar-time'
 import createAddressKey from '#server/ranking/address-key'
 import { eq } from 'drizzle-orm'
@@ -12,16 +14,12 @@ import standing from '#server/ranking/standing'
 import sync from '#server/ranking/sync'
 
 const { envelope, judge: fakeJudge, key, lena, now: NOW } = rankingFakes
-const priya: Inbox.Participant = { name: 'Priya Nair', email: 'priya.nair@northwind.co' }
+const priya: Participant = { name: 'Priya Nair', email: 'priya.nair@northwind.co' }
 const MS_PER_HOUR = calendarTime.MILLISECONDS_PER_HOUR
 const HOURS_IN_A_DAY_AND_ONE = 25
 const DAY_AND_AN_HOUR = HOURS_IN_A_DAY_AND_ONE * MS_PER_HOUR
 
-function sent(
-  sentAt: string,
-  to: Inbox.Participant[],
-  cc: Inbox.Participant[] = [],
-): Mail.SentEnvelope {
+function sent(sentAt: string, to: Participant[], cc: Participant[] = []): SentEnvelope {
   return { to, cc, sentAt }
 }
 

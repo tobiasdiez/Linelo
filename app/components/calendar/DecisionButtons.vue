@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { DecisionVerb } from '#shared/api/calendar'
 import calendarDecisionActions from '~/data/calendar-decision-actions'
 
 const {
@@ -14,11 +15,11 @@ const {
   /** A decision is being carried out: the buttons stay focusable (`aria-disabled`), but do nothing. */
   busy?: boolean
   /** The decision being carried out, shown with a spinner. */
-  pending?: Calendar.DecisionVerb
+  pending?: DecisionVerb
 }>()
 
 const emit = defineEmits<{
-  decide: [decision: Calendar.DecisionVerb]
+  decide: [decision: DecisionVerb]
 }>()
 
 const appConfig = useAppConfig()
@@ -30,7 +31,7 @@ function variantOf(primary: boolean): 'soft' | 'solid' | 'ghost' | 'outline' {
   return primary ? 'solid' : 'outline'
 }
 
-function decide(decision: Calendar.DecisionVerb): void {
+function decide(decision: DecisionVerb): void {
   if (!busy) {
     emit('decide', decision)
   }

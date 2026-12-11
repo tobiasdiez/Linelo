@@ -1,6 +1,8 @@
 <script setup lang="ts">
+import type { Participant } from '#shared/api/inbox'
+
 const { participant, size = 'md' } = defineProps<{
-  participant: Inbox.Participant
+  participant: Participant
   size?: 'xs' | 'md' | '2xl'
 }>()
 

@@ -1,5 +1,7 @@
+import type { OutgoingForward, OutgoingReply } from '#server/mail/types'
 import { describe, expect, it, vi } from 'vite-plus/test'
 import MailError from '#server/mail/mail-error'
+import type { Participant } from '#shared/api/inbox'
 import calendarTime from '#shared/utils/calendar-time'
 import conversations from './fixtures/graph-conversations.json'
 import createMicrosoftProvider from '#server/mail/providers/microsoft'
@@ -1412,16 +1414,16 @@ describe('microsoft graph provider: read state', () => {
   })
 })
 
-const lena: Inbox.Participant = { name: 'Lena Hartmann', email: 'lena.hartmann@northwind.co' }
-const priya: Inbox.Participant = { name: 'Priya Nair', email: 'priya.nair@northwind.co' }
-const jonas: Inbox.Participant = { name: 'Jonas Weber', email: 'jonas.weber@northwind.co' }
-const outgoingReply: Mail.OutgoingReply = {
+const lena: Participant = { name: 'Lena Hartmann', email: 'lena.hartmann@northwind.co' }
+const priya: Participant = { name: 'Priya Nair', email: 'priya.nair@northwind.co' }
+const jonas: Participant = { name: 'Jonas Weber', email: 'jonas.weber@northwind.co' }
+const outgoingReply: OutgoingReply = {
   messageId: 'AAkALg/lena-3',
   body: 'Hi Lena,\n\nThursday <14:00> works.\nSee you.',
   to: [lena],
   cc: [priya],
 }
-const outgoingForward: Mail.OutgoingForward = { messageId: 'lena-3', to: [jonas], note: '' }
+const outgoingForward: OutgoingForward = { messageId: 'lena-3', to: [jonas], note: '' }
 
 /** A Graph that answers sends with these statuses in turn, then with `202 Accepted`. */
 function graphAnswering(...statuses: number[]) {

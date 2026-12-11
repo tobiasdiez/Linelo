@@ -1,3 +1,12 @@
+import type {
+  GraphAnswer,
+  GraphCollection,
+  GraphPage,
+  GraphSession,
+  SdkApi,
+  SdkMailFolder,
+  SdkRequest,
+} from '../../microsoft/types'
 import {
   createMailFolderCollectionResponseFromDiscriminatorValue,
   createMailFolderFromDiscriminatorValue,
@@ -47,7 +56,7 @@ interface Folder {
 }
 
 /** A folder of a listing, or `undefined` for a search folder or an entry without an id. */
-function parseFolder(value: Graph.MailFolder): Folder | undefined {
+function parseFolder(value: SdkMailFolder): Folder | undefined {
   if (!value.id || value.odataType === SEARCH_FOLDER) {
     return undefined
   }
@@ -58,14 +67,14 @@ function parseFolder(value: Graph.MailFolder): Folder | undefined {
   }
 }
 
-const FOLDERS: Graph.Collection<Graph.MailFolder, Folder> = {
+const FOLDERS: GraphCollection<SdkMailFolder, Folder> = {
   page: createMailFolderCollectionResponseFromDiscriminatorValue,
   headers: HEADERS,
   parse: parseFolder,
 }
 
 /** The requests that look up these well-known folders, for a batch that `wellKnownIds` then reads. */
-function wellKnownLookups(api: Graph.Api, names: readonly string[]): Graph.Request[] {
+function wellKnownLookups(api: SdkApi, names: readonly string[]): SdkRequest[] {
   return names.map(name =>
     api.me.mailFolders
       .byMailFolderId(name)
@@ -78,14 +87,14 @@ function wellKnownLookups(api: Graph.Api, names: readonly string[]): Graph.Reque
  * in the order of `names`. A 404 is a folder the mailbox lacks (such as Archive before its
  * first use); any other failure throws, so a skipped folder is never read by mistake.
  */
-function wellKnownIds(names: readonly string[], answers: readonly Graph.Answer[]): Set<string> {
+function wellKnownIds(names: readonly string[], answers: readonly GraphAnswer[]): Set<string> {
   const ids = new Set<string>()
   for (const [index, name] of names.entries()) {
     const answer = answers[index]
     const folder =
       answer?.status === httpStatus.notFound
         ? undefined
-        : answer?.read<Graph.MailFolder>(createMailFolderFromDiscriminatorValue)
+        : answer?.read<SdkMailFolder>(createMailFolderFromDiscriminatorValue)
     if (folder && !folder.id) {
       throw new MailError('unavailable', `Microsoft Graph found the ${name} folder without an id`)
     }
@@ -97,7 +106,7 @@ function wellKnownIds(names: readonly string[], answers: readonly Graph.Answer[]
 }
 
 /** The request for the first page of the child folders of a folder. */
-function childrenRequest(api: Graph.Api, parentId: string): Graph.Request {
+function childrenRequest(api: SdkApi, parentId: string): SdkRequest {
   return api.me.mailFolders.byMailFolderId(parentId).childFolders.toGetRequestInformation({
     queryParameters: { select: FOLDER_FIELDS, top: FOLDER_PAGE },
     headers: HEADERS,
@@ -106,10 +115,10 @@ function childrenRequest(api: Graph.Api, parentId: string): Graph.Request {
 
 /** The child folders of a folder, every page of them, from the answer to its first page. */
 async function childrenOf(
-  session: Graph.Session,
-  answer: Graph.Answer | undefined,
+  session: GraphSession,
+  answer: GraphAnswer | undefined,
 ): Promise<Folder[]> {
-  const page = answer?.read<Graph.Page<Graph.MailFolder>>(
+  const page = answer?.read<GraphPage<SdkMailFolder>>(
     createMailFolderCollectionResponseFromDiscriminatorValue,
   )
   const limit = Number.POSITIVE_INFINITY
@@ -126,7 +135,7 @@ function parentIdsOf(folders: readonly Folder[]): string[] {
  * Every folder below the root that is not skipped, nor inside a skipped one. The first batch
  * also looks up the skipped folders.
  */
-async function walk(session: Graph.Session): Promise<Folder[]> {
+async function walk(session: GraphSession): Promise<Folder[]> {
   const { api } = session
   const first = await session.batch([
     ...wellKnownLookups(api, SKIPPED_FOLDERS),
@@ -151,7 +160,7 @@ async function walk(session: Graph.Session): Promise<Folder[]> {
 }
 
 /** The ids of the folders with unread mail that waits on the owner. */
-async function unreadFolderIds(session: Graph.Session): Promise<string[]> {
+async function unreadFolderIds(session: GraphSession): Promise<string[]> {
   const walked = await walk(session)
   return walked.filter(folder => folder.unreadItemCount > 0).map(folder => folder.id)
 }

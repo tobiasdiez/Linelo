@@ -1,3 +1,11 @@
+import type { CalendarContext, Outcome, ProviderCalendar } from './types'
+import type {
+  CalendarsResponse,
+  ListedCalendar,
+  SourceKind,
+  SourceRequest,
+  SourceResponse,
+} from '#shared/api/calendar'
 import { and, asc, eq, isNull } from 'drizzle-orm'
 import { calendarSources } from '../db/schema'
 import isNonEmptyString from '#shared/utils/is-non-empty-string'
@@ -6,14 +14,14 @@ import isRecord from '#shared/utils/is-record'
 type SourceRow = typeof calendarSources.$inferSelect
 
 /** The kinds this round reads. */
-const READABLE_KINDS: readonly Calendar.SourceKind[] = ['outlook']
+const READABLE_KINDS: readonly SourceKind[] = ['outlook']
 
-function isKind(value: unknown): value is Calendar.SourceKind {
+function isKind(value: unknown): value is SourceKind {
   return READABLE_KINDS.some(kind => kind === value)
 }
 
 /** Reads the body of `POST /api/calendars/sources`, or says what is wrong with it. */
-function parseRequest(value: unknown): Calendar.SourceRequest | string {
+function parseRequest(value: unknown): SourceRequest | string {
   if (!isRecord(value) || !isNonEmptyString(value.externalId)) {
     return 'externalId must name one of your calendars'
   }
@@ -24,7 +32,7 @@ function parseRequest(value: unknown): Calendar.SourceRequest | string {
 }
 
 /** The user's sources that are not removed, oldest first. */
-function active(db: Calendar.Context['db'], userId: string): Promise<SourceRow[]> {
+function active(db: CalendarContext['db'], userId: string): Promise<SourceRow[]> {
   return db
     .select()
     .from(calendarSources)
@@ -34,7 +42,7 @@ function active(db: Calendar.Context['db'], userId: string): Promise<SourceRow[]
 
 /** The user's source rows of an account, removed ones included. */
 function rowsOf(
-  db: Calendar.Context['db'],
+  db: CalendarContext['db'],
   userId: string,
   accountId: string,
 ): Promise<SourceRow[]> {
@@ -51,11 +59,8 @@ function rowsOf(
 }
 
 /** A calendar as the picker lists it: the main one, or another one with the source it is, if any. */
-function listedOf(
-  calendar: Calendar.ProviderCalendar,
-  row: SourceRow | undefined,
-): Calendar.ListedCalendar {
-  const listed: Calendar.ListedCalendar = {
+function listedOf(calendar: ProviderCalendar, row: SourceRow | undefined): ListedCalendar {
+  const listed: ListedCalendar = {
     kind: 'outlook',
     externalId: calendar.externalId,
     name: calendar.name,
@@ -72,9 +77,9 @@ function listedOf(
  * account no longer lists (sharing stopped) stays listed, so it can be removed.
  */
 async function listAvailable(
-  { db, main }: Calendar.Context,
+  { db, main }: CalendarContext,
   userId: string,
-): Promise<Calendar.Outcome<Calendar.CalendarsResponse>> {
+): Promise<Outcome<CalendarsResponse>> {
   const accountId = main.connection.account.id
   const [calendars, rows] = await Promise.all([
     main.provider.listCalendars(main.connection),
@@ -120,10 +125,10 @@ async function listAvailable(
  * decisions stayed, so nothing is offered twice). Adding a source twice answers the same id.
  */
 async function add(
-  { db, main }: Calendar.Context,
+  { db, main }: CalendarContext,
   userId: string,
-  { kind, externalId }: Calendar.SourceRequest,
-): Promise<Calendar.Outcome<Calendar.SourceResponse>> {
+  { kind, externalId }: SourceRequest,
+): Promise<Outcome<SourceResponse>> {
   const calendars = await main.provider.listCalendars(main.connection)
   const calendar = calendars.find(entry => entry.externalId === externalId)
   if (!calendar) {
@@ -150,11 +155,7 @@ async function add(
 }
 
 /** Removes a source softly: its decisions stay. Removing it twice is fine. */
-async function remove(
-  { db, now }: Calendar.Context,
-  userId: string,
-  id: string,
-): Promise<Calendar.Outcome> {
+async function remove({ db, now }: CalendarContext, userId: string, id: string): Promise<Outcome> {
   const [row] = await db
     .select({ removedAt: calendarSources.removedAt })
     .from(calendarSources)

@@ -1,9 +1,11 @@
 <script setup lang="ts">
+import type { SignInNotice } from '~/types/session'
+
 const LOGO_SIZE = 40
 
 const { notice = undefined, busy = false } = defineProps<{
   /** Why the user is (back) on the sign-in page. */
-  notice?: Session.SignInNotice
+  notice?: SignInNotice
   /** True while handing over to Microsoft. */
   busy?: boolean
 }>()
@@ -33,7 +35,7 @@ type AlertColor = 'neutral' | 'warning' | 'error'
 
 /** The notices that need attention; a cancelled sign-in only gets a quiet line. */
 const alerts: Record<
-  Exclude<Session.SignInNotice, 'cancelled'>,
+  Exclude<SignInNotice, 'cancelled'>,
   { color: AlertColor; icon: string; text: string }
 > = {
   reconnect: {

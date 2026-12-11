@@ -1,6 +1,8 @@
 <script setup lang="ts">
+import type { DecisionVerb } from '#shared/api/calendar'
 import EventRow from './EventRow.vue'
 import SuggestionRow from './SuggestionRow.vue'
+import type { WeekGroup } from '~/types/calendar-view'
 import calendarLocale from '#shared/utils/calendar-locale'
 import week from '~/utils/week'
 
@@ -11,16 +13,16 @@ const {
   busy = false,
   pending = undefined,
 } = defineProps<{
-  group: CalendarView.Group
+  group: WeekGroup
   timeZone: string
   activeKey?: string
   busy?: boolean
-  pending?: Calendar.DecisionVerb
+  pending?: DecisionVerb
 }>()
 
 const emit = defineEmits<{
   activate: [key: string]
-  decide: [decision: Calendar.DecisionVerb]
+  decide: [decision: DecisionVerb]
 }>()
 
 const heading = computed(() =>
