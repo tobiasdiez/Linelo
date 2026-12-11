@@ -49,6 +49,7 @@ function jev(): Ranking.Judge {
 describe('the demo judge', () => {
   it("is given Jev's answers about every example message", async () => {
     expect.hasAssertions()
+
     const judge = jev()
     const envelopes = await createDemoProvider().listUnread(
       mailFakes.connection('demo-mailbox', mailboxOwner),
@@ -64,6 +65,7 @@ describe('the demo judge', () => {
     )
 
     const answers = Object.fromEntries(judged)
+
     // The demo judge knows a message by its thread: two unread messages in one would share an answer
     expect(Object.keys(answers)).toHaveLength(envelopes.length)
 

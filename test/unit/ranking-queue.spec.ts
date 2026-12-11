@@ -82,6 +82,7 @@ function threadIds(response: Inbox.InboxResponse): string[] {
 describe('ranking: the queue', () => {
   it('orders conversations by their best message, newer first on ties', async () => {
     expect.hasAssertions()
+
     const { syncToEnd, load } = await setup([
       envelope('thanks', { threadId: 'vendor', text: 'Thanks!', receivedAt: hoursAgo(1) }),
       envelope('ask', {
@@ -118,6 +119,7 @@ describe('ranking: the queue', () => {
 
   it('hides resolved messages, and brings them back on Undo', async () => {
     expect.hasAssertions()
+
     const { db, accountIds, syncToEnd, load } = await setup([envelope('a'), envelope('b')])
     await syncToEnd()
     const [accountId = ''] = accountIds
@@ -139,6 +141,7 @@ describe('ranking: the queue', () => {
 
   it('shows nothing that has no score yet', async () => {
     expect.hasAssertions()
+
     const { db, accountIds, load } = await setup([envelope('a')])
     const [accountId = ''] = accountIds
     await indexStore.addListed(db, accountId, [
@@ -150,6 +153,7 @@ describe('ranking: the queue', () => {
 
   it('drops a conversation read elsewhere and deletes its rows', async () => {
     expect.hasAssertions()
+
     const { db, accountIds, mailboxes, syncToEnd, load } = await setup([
       envelope('a'),
       envelope('b'),
@@ -166,6 +170,7 @@ describe('ranking: the queue', () => {
 
   it('merges the mailboxes into one order', async () => {
     expect.hasAssertions()
+
     const { syncToEnd, load } = await setup(
       [
         envelope('ask', { text: 'May I ask you something?', receivedAt: hoursAgo(2) }),
@@ -190,6 +195,7 @@ describe('ranking: the queue', () => {
 describe('ranking: the queue as the inbox shows it', () => {
   it('keys an item by its thread and latest unread message', async () => {
     expect.hasAssertions()
+
     const { accountIds, mailboxes, syncToEnd, load } = await setup([envelope('second')])
     await syncToEnd()
     const [accountId = ''] = accountIds
@@ -217,6 +223,7 @@ describe('ranking: the queue as the inbox shows it', () => {
 
   it('tells threads of different accounts apart, even with the same provider id', async () => {
     expect.hasAssertions()
+
     const { accountIds, syncToEnd, load } = await setup([envelope('same', { threadId: 'same' })], {
       count: 2,
     })
@@ -232,6 +239,7 @@ describe('ranking: the queue as the inbox shows it', () => {
 
   it('asks the index again when every conversation it named was read elsewhere', async () => {
     expect.hasAssertions()
+
     const unread = Array.from({ length: SIX }, (_, index) =>
       envelope(`m${index}`, { receivedAt: hoursAgo(index + 1) }),
     )
@@ -253,6 +261,7 @@ describe('ranking: the queue as the inbox shows it', () => {
 describe('ranking: long reads', () => {
   it('lets a lighter message of the same tier in after two heavy ones', async () => {
     expect.hasAssertions()
+
     const long = 'x'.repeat(LONG_TEXT)
     const { syncToEnd, load } = await setup([
       envelope('long-1', { text: long, receivedAt: hoursAgo(1) }),
@@ -276,6 +285,7 @@ describe('ranking: long reads', () => {
 describe('ranking: whether the queue is worth showing', () => {
   it('prepares at the start of a session when the index is empty', async () => {
     expect.hasAssertions()
+
     const { mailboxes, load } = await setup([envelope('a')])
 
     await expect(load({ start: true })).resolves.toStrictEqual({ items: [], preparing: true })
@@ -284,6 +294,7 @@ describe('ranking: whether the queue is worth showing', () => {
 
   it('prepares at the start of a session when only the lowest tier is left', async () => {
     expect.hasAssertions()
+
     const { syncToEnd, load, later } = await setup([envelope('news', { marks: NEWSLETTER })])
     await syncToEnd()
     later(2 * MS_PER_MINUTE)
@@ -301,6 +312,7 @@ describe('ranking: whether the queue is worth showing', () => {
 
   it('shows the lowest tier, or an empty inbox, when a sync just finished', async () => {
     expect.hasAssertions()
+
     const { mailboxes, syncToEnd, load } = await setup([envelope('news', { marks: NEWSLETTER })])
     await syncToEnd()
 
@@ -314,6 +326,7 @@ describe('ranking: whether the queue is worth showing', () => {
 
   it('counts as freshly synced only when every mailbox is', async () => {
     expect.hasAssertions()
+
     const { db, accountIds, mailboxes, load } = await setup(
       [envelope('news', { marks: NEWSLETTER })],
       {
@@ -336,6 +349,7 @@ describe('ranking: whether the queue is worth showing', () => {
 
   it('does not prepare without `start` while there is something to show', async () => {
     expect.hasAssertions()
+
     const { syncToEnd, load, later } = await setup([envelope('a')])
     await syncToEnd()
     later(2 * MS_PER_MINUTE)
@@ -347,6 +361,7 @@ describe('ranking: whether the queue is worth showing', () => {
 
   it('asks to sign in again without a mailbox', async () => {
     expect.hasAssertions()
+
     const { db } = await rankingFakes.database()
 
     await expect(

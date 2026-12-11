@@ -364,6 +364,7 @@ function parentsOf(calls: readonly GraphCall[]): string[] {
 describe('microsoft graph provider: listing unread mail', () => {
   it('lists the ids of unread messages, newest first, as many as asked for', async () => {
     expect.hasAssertions()
+
     const graph = fakeGraph()
 
     const listed = await createMicrosoftProvider().listUnreadIds(connection(), { limit: LIST_PAGE })
@@ -374,7 +375,9 @@ describe('microsoft graph provider: listing unread mail', () => {
       receivedAt: '2026-10-12T09:43:00.000Z',
     })
     expect(listed).toHaveLength(unreadInbox.value.length)
+
     const [call] = listingsOf(graph.calls)
+
     expect({
       path: call?.url.pathname,
       select: selected(call),
@@ -394,6 +397,7 @@ describe('microsoft graph provider: listing unread mail', () => {
 
   it('continues a judge page by time', async () => {
     expect.hasAssertions()
+
     const graph = fakeGraph()
 
     await createMicrosoftProvider().listUnread(connection(), {
@@ -408,6 +412,7 @@ describe('microsoft graph provider: listing unread mail', () => {
 
   it('lists the ids of the newest unread mail 1,000 at a time, each request continuing by time', async () => {
     expect.hasAssertions()
+
     const folder = pagedFolder(generated(MANY_UNREAD))
     const graph = fakeGraph({ list: folder.answer })
 
@@ -438,6 +443,7 @@ describe('microsoft graph provider: listing unread mail', () => {
 
   it('lists no more ids than asked for, so the oldest beyond the cap stay out', async () => {
     expect.hasAssertions()
+
     const graph = fakeGraph({ list: pagedFolder(generated(MANY_UNREAD)).answer })
 
     const listed = await createMicrosoftProvider().listUnreadIds(connection(), { limit: CAPPED })
@@ -456,6 +462,7 @@ describe('microsoft graph provider: listing unread mail', () => {
     'completes $what that Graph answered short, by its next link',
     async ({ call, limit }) => {
       expect.hasAssertions()
+
       const folder = pagedFolder(generated(ALL_SHORT_IDS), { pageSize: SHORT_PAGE })
       const graph = fakeGraph({ list: folder.answer })
       const expected = Math.min(limit, ALL_SHORT_IDS)
@@ -476,6 +483,7 @@ describe('microsoft graph provider: listing unread mail', () => {
 
   it('makes up for entries that do not parse with the next page, and ends only where Graph does', async () => {
     expect.hasAssertions()
+
     const messages = generated(TWO_PAGES)
     // Two messages Graph sends without a conversation
     const broken = messages.map((message, index) =>
@@ -498,6 +506,7 @@ describe('microsoft graph provider: listing unread mail', () => {
 
   it('reads a judge page: envelopes, marks and the complete text of each message', async () => {
     expect.hasAssertions()
+
     fakeGraph()
 
     const [vendor, newsletter, staging, ...rest] = await createMicrosoftProvider().listUnread(
@@ -540,6 +549,7 @@ describe('microsoft graph provider: listing unread mail', () => {
 
   it('asks for the fields, the List-Unsubscribe header and text bodies of a judge page', async () => {
     expect.hasAssertions()
+
     const graph = fakeGraph()
 
     await createMicrosoftProvider().listUnread(connection(), {
@@ -548,6 +558,7 @@ describe('microsoft graph provider: listing unread mail', () => {
 
     // The only folder with unread mail holds the whole page: no ids are listed first
     const [call, ...rest] = listingsOf(graph.calls)
+
     expect(rest).toStrictEqual([])
     expect(selected(call)).toStrictEqual([
       'id',
@@ -580,6 +591,7 @@ describe('microsoft graph provider: listing unread mail', () => {
 
   it('reads whom the newest sent messages went to', async () => {
     expect.hasAssertions()
+
     const graph = fakeGraph()
 
     const sent = await createMicrosoftProvider().listSent(connection(), {
@@ -598,7 +610,9 @@ describe('microsoft graph provider: listing unread mail', () => {
         sentAt: '2026-10-09T12:00:00.000Z',
       },
     ])
+
     const [call] = graph.calls
+
     expect({
       path: call?.url.pathname,
       select: selected(call),
@@ -617,6 +631,7 @@ describe('microsoft graph provider: listing unread mail', () => {
     ['a judge page', 'listUnread'],
   ] as const)('does not take %s without a list of messages as an empty inbox', async (_, call) => {
     expect.hasAssertions()
+
     fakeGraph({ list: () => ({}) })
 
     // The SDK's paging fails on a page without a `value` list
@@ -627,6 +642,7 @@ describe('microsoft graph provider: listing unread mail', () => {
 
   it('does not take Sent Items without a list as nobody written to', async () => {
     expect.hasAssertions()
+
     fakeGraph({ list: () => ({ error: 'no list' }) })
 
     await expect(createMicrosoftProvider().listSent(connection(), { limit: 1 })).rejects.toThrow(
@@ -696,6 +712,7 @@ function lookupCounts(calls: readonly GraphCall[]): Map<string, number> {
 describe('microsoft graph provider: folders', () => {
   it('lists unread mail of every folder that has some, nested ones included, newest first', async () => {
     expect.hasAssertions()
+
     const graph = fakeGraph({
       folders: [
         {
@@ -765,6 +782,7 @@ describe('microsoft graph provider: folders', () => {
 
   it('lists each message once, and no more than asked for across folders', async () => {
     expect.hasAssertions()
+
     // When each message arrived, in minutes before the latest
     const minutes = { first: 0, second: 1, moved: 2, third: 3, fourth: 4 }
     function message(id: keyof typeof minutes): Record<string, string> {
@@ -791,6 +809,7 @@ describe('microsoft graph provider: folders', () => {
 
   it('reads a judge page across folders, with texts only for the messages on it', async () => {
     expect.hasAssertions()
+
     const before = new Date(LATEST).toISOString()
     const graph = fakeGraph({
       folders: [
@@ -812,10 +831,12 @@ describe('microsoft graph provider: folders', () => {
       `${INBOX}-2`,
       `${NEWSLETTERS}-3`,
     ])
+
     const ids = `receivedDateTime le ${before} and isRead eq false`
     // From the time of the page's oldest message on
     const oldest = page.at(-1)?.receivedAt ?? ''
     const texts = `receivedDateTime le ${before} and receivedDateTime ge ${oldest} and isRead eq false`
+
     expect(
       listingsOf(graph.calls).map(({ folder, url }) => ({
         folder,
@@ -834,6 +855,7 @@ describe('microsoft graph provider: folders', () => {
 
   it('keeps every unread message up to its oldest on a judge page when one is read in between', async () => {
     expect.hasAssertions()
+
     const unread = timeline([INBOX, NEWSLETTERS, INBOX, NEWSLETTERS, NEWSLETTERS, INBOX])
     // The Inbox message of minute 2 is read after the ids were listed, before the texts are
     const afterRead = timeline([INBOX, NEWSLETTERS, undefined, NEWSLETTERS, NEWSLETTERS, INBOX])
@@ -862,6 +884,7 @@ describe('microsoft graph provider: folders', () => {
     ['a judge page', 'listUnread'],
   ] as const)('reads no mail when no folder has unread mail (%s)', async (_, call) => {
     expect.hasAssertions()
+
     const graph = fakeGraph({
       folders: [
         { id: INBOX, unread: 0, children: [{ id: NEWSLETTERS, unread: 0 }] },
@@ -877,6 +900,7 @@ describe('microsoft graph provider: folders', () => {
 
   it('looks up the skipped folders with every walk, and leaves out those the mailbox lacks', async () => {
     expect.hasAssertions()
+
     // The fixtures know Deleted Items and Junk; every other well-known folder answers 404
     const graph = fakeGraph()
     const provider = createMicrosoftProvider()
@@ -885,6 +909,7 @@ describe('microsoft graph provider: folders', () => {
     await provider.listUnreadIds(connection(), { limit: LIST_PAGE })
 
     const counts = lookupCounts(graph.calls)
+
     expect(
       ['deleteditems', 'junkemail', 'archive', 'scheduled'].map(name => counts.get(name)),
     ).toStrictEqual([2, 2, 2, 2])
@@ -895,6 +920,7 @@ describe('microsoft graph provider: folders', () => {
 
   it('fails when a skipped folder cannot be looked up, rather than reading it', async () => {
     expect.hasAssertions()
+
     const graph = fakeGraph({
       answer: request =>
         wellKnownName(urlOf(request)) === 'archive'
@@ -915,6 +941,7 @@ describe('microsoft graph provider: folders', () => {
 
   it('reads every page of a long list of folders', async () => {
     expect.hasAssertions()
+
     const folders = Array.from({ length: MANY_FOLDERS }, (_, index) => ({
       id: `folder-${index}`,
       unread: 1,
@@ -934,6 +961,7 @@ describe('microsoft graph provider: folders', () => {
 
   it('walks the folder tree anew for every listing and judge page', async () => {
     expect.hasAssertions()
+
     const graph = fakeGraph()
     const provider = createMicrosoftProvider()
     /** How often the folder tree was walked so far. */
@@ -952,6 +980,7 @@ describe('microsoft graph provider: folders', () => {
 describe('microsoft graph provider: loading threads', () => {
   it('loads the threads of the conversations in the order asked for', async () => {
     expect.hasAssertions()
+
     fakeGraph()
     const provider = createMicrosoftProvider()
 
@@ -968,6 +997,7 @@ describe('microsoft graph provider: loading threads', () => {
 
   it('loads the conversations in one batch with the lookups of the hidden folders', async () => {
     expect.hasAssertions()
+
     const graph = fakeGraph()
 
     await createMicrosoftProvider().loadThreads(connection(), [NEWSLETTER, VENDOR])
@@ -985,6 +1015,7 @@ describe('microsoft graph provider: loading threads', () => {
 
   it('orders messages oldest to newest and drops drafts, Deleted Items and Junk', async () => {
     expect.hasAssertions()
+
     fakeGraph()
     const provider = createMicrosoftProvider()
 
@@ -1001,6 +1032,7 @@ describe('microsoft graph provider: loading threads', () => {
 
   it('shows only the new part of a message, as plain text, with file attachments only', async () => {
     expect.hasAssertions()
+
     fakeGraph()
     const provider = createMicrosoftProvider()
 
@@ -1021,6 +1053,7 @@ describe('microsoft graph provider: loading threads', () => {
 
   it('asks for immutable ids and text bodies on every request', async () => {
     expect.hasAssertions()
+
     const graph = fakeGraph()
     await createMicrosoftProvider().loadThreads(connection(), [VENDOR, NEWSLETTER])
 
@@ -1038,6 +1071,7 @@ describe('microsoft graph provider: loading threads', () => {
 
   it('reports a conversation with nothing unread left as finished', async () => {
     expect.hasAssertions()
+
     fakeGraph({
       answer: request => {
         const fixture = fixtureAnswer(request)
@@ -1063,6 +1097,7 @@ describe('microsoft graph provider: loading threads', () => {
 
   it('skips a conversation that failed to load, as neither loaded nor finished', async () => {
     expect.hasAssertions()
+
     const graph = fakeGraph()
     const provider = createMicrosoftProvider()
 
@@ -1082,6 +1117,7 @@ describe('microsoft graph provider: loading threads', () => {
 
   it('does not report an empty inbox when no conversation loaded', async () => {
     expect.hasAssertions()
+
     fakeGraph({
       answer: request =>
         wellKnownName(urlOf(request)) === undefined
@@ -1096,6 +1132,7 @@ describe('microsoft graph provider: loading threads', () => {
 
   it('asks Graph nothing for no conversations', async () => {
     expect.hasAssertions()
+
     const graph = fakeGraph()
 
     await expect(createMicrosoftProvider().loadThreads(connection(), [])).resolves.toStrictEqual({
@@ -1107,6 +1144,7 @@ describe('microsoft graph provider: loading threads', () => {
 
   it('looks up the hidden folders with every load', async () => {
     expect.hasAssertions()
+
     const graph = fakeGraph()
     const provider = createMicrosoftProvider()
 
@@ -1123,6 +1161,7 @@ describe('microsoft graph provider: loading threads', () => {
 
   it('fails without the hidden folders', async () => {
     expect.hasAssertions()
+
     const graph = fakeGraph({
       answer: request =>
         wellKnownName(urlOf(request)) === 'junkemail'
@@ -1139,6 +1178,7 @@ describe('microsoft graph provider: loading threads', () => {
 
   it('reads where replies should go, when the sender set it', async () => {
     expect.hasAssertions()
+
     const graph = fakeGraph()
 
     const {
@@ -1146,6 +1186,7 @@ describe('microsoft graph provider: loading threads', () => {
     } = await createMicrosoftProvider().loadThreads(connection(), [VENDOR, NEWSLETTER])
 
     const conversation = graph.calls.find(call => isConversation(requestOf(call)))
+
     expect(selected(conversation)).toContain('replyTo')
     expect(vendor?.messages.map(message => message.replyTo)).toStrictEqual([[], [], []])
     expect(newsletter?.messages[0].replyTo).toStrictEqual([
@@ -1156,6 +1197,7 @@ describe('microsoft graph provider: loading threads', () => {
 
   it('turns an HTML body into text when Graph sends one despite asking for text', async () => {
     expect.hasAssertions()
+
     const html = {
       contentType: 'html',
       content:
@@ -1186,6 +1228,7 @@ describe('microsoft graph provider: loading threads', () => {
 describe('microsoft graph provider: errors', () => {
   it('refreshes the token once when Graph refuses it', async () => {
     expect.hasAssertions()
+
     const statuses = [httpStatus.unauthorized]
     const graph = fakeGraph({ status: () => statuses.shift() })
     const mailbox = connection()
@@ -1201,6 +1244,7 @@ describe('microsoft graph provider: errors', () => {
 
   it('asks to sign in again when Graph still refuses the refreshed token', async () => {
     expect.hasAssertions()
+
     fakeGraph({ status: () => httpStatus.unauthorized })
     const mailbox = connection()
 
@@ -1212,6 +1256,7 @@ describe('microsoft graph provider: errors', () => {
 
   it('asks to sign in again when Graph refuses the token for a conversation', async () => {
     expect.hasAssertions()
+
     fakeGraph({ answer: () => ({ status: httpStatus.unauthorized }) })
 
     await expect(
@@ -1223,6 +1268,7 @@ describe('microsoft graph provider: errors', () => {
     'reports Graph as unavailable on %i',
     async status => {
       expect.hasAssertions()
+
       fakeGraph({ status: () => status })
 
       await expect(
@@ -1235,6 +1281,7 @@ describe('microsoft graph provider: errors', () => {
 
   it('reports Graph as unavailable when it is not reachable', async () => {
     expect.hasAssertions()
+
     fakeGraphs.useFetch(
       vi.fn<typeof globalThis.fetch>().mockRejectedValue(new TypeError('fetch failed')),
     )
@@ -1247,6 +1294,7 @@ describe('microsoft graph provider: errors', () => {
 
   it('reports a failing token refresh as it is', async () => {
     expect.hasAssertions()
+
     const graph = fakeGraph()
     const mailbox = connection()
     mailbox.accessToken.mockRejectedValue(new MailError('reconnect', 'grant revoked'))
@@ -1263,6 +1311,7 @@ describe('microsoft graph provider: errors', () => {
     ['202', httpStatus.accepted],
   ])('does not take a listing answered with %s as an empty inbox', async (_, status) => {
     expect.hasAssertions()
+
     fakeGraphs.useFetch(
       vi.fn<typeof globalThis.fetch>(
         async () =>
@@ -1280,6 +1329,7 @@ describe('microsoft graph provider: errors', () => {
 
   it('does not take an answer that is not JSON as an empty inbox', async () => {
     expect.hasAssertions()
+
     fakeGraphs.useFetch(vi.fn<typeof globalThis.fetch>(async () => new Response('<html>')))
 
     await expect(
@@ -1289,6 +1339,7 @@ describe('microsoft graph provider: errors', () => {
 
   it('logs what Graph said when it refused a read', async () => {
     expect.hasAssertions()
+
     fakeGraph({ status: () => httpStatus.tooManyRequests })
 
     await expect(
@@ -1303,6 +1354,7 @@ describe('microsoft graph provider: errors', () => {
 describe('microsoft graph provider: read state', () => {
   it('patches each message, by immutable id, in one batch', async () => {
     expect.hasAssertions()
+
     const graph = fakeGraph({ answer: () => ({ status: httpStatus.ok }) })
 
     await createMicrosoftProvider().setRead(connection(), ['message/0', 'message/1'], true)
@@ -1321,6 +1373,7 @@ describe('microsoft graph provider: read state', () => {
 
   it('accepts messages deleted in the meantime', async () => {
     expect.hasAssertions()
+
     fakeGraph({
       answer: request => ({
         status: request.url.endsWith('/gone') ? httpStatus.notFound : httpStatus.noContent,
@@ -1334,6 +1387,7 @@ describe('microsoft graph provider: read state', () => {
 
   it('fails when a message could not be marked', async () => {
     expect.hasAssertions()
+
     fakeGraph({ answer: () => ({ status: httpStatus.tooManyRequests }) })
 
     await expect(
@@ -1343,6 +1397,7 @@ describe('microsoft graph provider: read state', () => {
 
   it('refreshes the token once when marking as read is refused', async () => {
     expect.hasAssertions()
+
     const answers = [httpStatus.unauthorized, httpStatus.ok]
     const graph = fakeGraph({ answer: () => ({ status: answers.shift() ?? httpStatus.ok }) })
     const mailbox = connection()
@@ -1376,6 +1431,7 @@ function graphAnswering(...statuses: number[]) {
 describe('microsoft graph provider: sending', () => {
   it('replies to exactly the given recipients, with the text as an HTML comment', async () => {
     expect.hasAssertions()
+
     const graph = fakeGraph()
 
     await expect(
@@ -1410,6 +1466,7 @@ describe('microsoft graph provider: sending', () => {
 
   it('forwards the message to the recipient with the note as an HTML comment', async () => {
     expect.hasAssertions()
+
     const graph = fakeGraph()
     const provider = createMicrosoftProvider()
 
@@ -1417,6 +1474,7 @@ describe('microsoft graph provider: sending', () => {
     await provider.forward(connection(), outgoingForward)
 
     const ToRecipients = [{ emailAddress: { name: 'Jonas Weber', address: jonas.email } }]
+
     expect(graph.calls.map(call => [call.url.pathname, call.body])).toStrictEqual([
       ['/v1.0/me/messages/lena-3/forward', { Comment: '<p>Over to you.</p>', ToRecipients }],
       ['/v1.0/me/messages/lena-3/forward', { Comment: '', ToRecipients }],
@@ -1434,6 +1492,7 @@ describe('microsoft graph provider: sending', () => {
     ['200 with a body that is not JSON', () => new Response('<html>', { status: httpStatus.ok })],
   ])("takes Graph's %s as sent, without reading the body", async (_, answerSend) => {
     expect.hasAssertions()
+
     fakeGraph({ answerSend })
 
     await expect(
@@ -1443,6 +1502,7 @@ describe('microsoft graph provider: sending', () => {
 
   it('refreshes the token once when Graph refuses it, and sends only once', async () => {
     expect.hasAssertions()
+
     const graph = graphAnswering(httpStatus.unauthorized)
     const mailbox = connection()
 
@@ -1457,6 +1517,7 @@ describe('microsoft graph provider: sending', () => {
 
   it('asks to sign in again when Graph refuses the refreshed token too', async () => {
     expect.hasAssertions()
+
     const graph = graphAnswering(httpStatus.unauthorized, httpStatus.unauthorized)
 
     await expect(
@@ -1467,6 +1528,7 @@ describe('microsoft graph provider: sending', () => {
 
   it('asks to sign in again when the permission to send is missing, without trying again', async () => {
     expect.hasAssertions()
+
     const graph = fakeGraph({
       answerSend: () => sendAnswer(httpStatus.forbidden, 'ErrorAccessDenied'),
     })
@@ -1479,6 +1541,7 @@ describe('microsoft graph provider: sending', () => {
 
   it('reports any other refusal to send as nothing sent, with what Graph said for the log', async () => {
     expect.hasAssertions()
+
     fakeGraph({
       answerSend: () => sendAnswer(httpStatus.forbidden, 'ErrorMessageSubmissionBlocked'),
     })
@@ -1496,6 +1559,7 @@ describe('microsoft graph provider: sending', () => {
     'reports nothing sent when Graph refused the send with %i',
     async status => {
       expect.hasAssertions()
+
       const graph = graphAnswering(status)
 
       await expect(
@@ -1509,6 +1573,7 @@ describe('microsoft graph provider: sending', () => {
     'sends again when Graph refused the send with %i before sending, as Graph says',
     async status => {
       expect.hasAssertions()
+
       const graph = graphAnswering(status)
 
       await expect(
@@ -1522,6 +1587,7 @@ describe('microsoft graph provider: sending', () => {
     'reports nothing sent when Graph keeps refusing the send with %i',
     async status => {
       expect.hasAssertions()
+
       const graph = graphAnswering(...Array.from({ length: SDK_TRIES }, () => status))
 
       await expect(
@@ -1535,6 +1601,7 @@ describe('microsoft graph provider: sending', () => {
     'reports the send as unconfirmed when Graph failed with %i',
     async status => {
       expect.hasAssertions()
+
       const graph = graphAnswering(status)
 
       await expect(
@@ -1546,6 +1613,7 @@ describe('microsoft graph provider: sending', () => {
 
   it('reports the send as unconfirmed when a gateway failed with a page that is not JSON', async () => {
     expect.hasAssertions()
+
     const graph = fakeGraph({
       answerSend: () =>
         new Response('<html>Bad gateway</html>', {
@@ -1565,6 +1633,7 @@ describe('microsoft graph provider: sending', () => {
 
   it('reports the send as unconfirmed when Graph does not answer', async () => {
     expect.hasAssertions()
+
     const unreachable = fakeGraphs.useFetch(
       vi.fn<typeof globalThis.fetch>().mockRejectedValue(new TypeError('fetch failed')),
     )

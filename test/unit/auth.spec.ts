@@ -93,6 +93,7 @@ function endpointContext(context: Awaited<ReturnType<typeof setup>>['context']) 
 describe('better auth on the application database', () => {
   it('writes users and accounts to our tables, with uuid ids and our column names', async () => {
     expect.hasAssertions()
+
     const { database, user, storedAccount } = await setup()
 
     await expect(
@@ -107,6 +108,7 @@ describe('better auth on the application database', () => {
 
   it('takes the mailbox from the ID token and does not keep the token', async () => {
     expect.hasAssertions()
+
     const { storedAccount } = await setup()
 
     const stored = await storedAccount()
@@ -117,6 +119,7 @@ describe('better auth on the application database', () => {
 
   it('updates the mailbox when the account signs in again', async () => {
     expect.hasAssertions()
+
     const { context, storedAccount } = await setup()
 
     const result = await handleOAuthUserInfo(
@@ -138,6 +141,7 @@ describe('better auth on the application database', () => {
 
   it('does not merge a second Microsoft identity with the same email address', async () => {
     expect.hasAssertions()
+
     const { context, database } = await setup()
 
     const result = await handleOAuthUserInfo(
@@ -151,6 +155,7 @@ describe('better auth on the application database', () => {
 
   it('takes the sign-in name as the email address when Microsoft sends none', async () => {
     expect.hasAssertions()
+
     const { context } = await setup()
     const microsoft = context.socialProviders.find(provider => provider.id === 'microsoft')
 
@@ -163,6 +168,7 @@ describe('better auth on the application database', () => {
 
   it('asks Microsoft for mail access, sending, calendar access, a refresh token and the account picker', async () => {
     expect.hasAssertions()
+
     const { auth } = await setup()
 
     const { url } = await auth.api.signInSocial({
@@ -183,6 +189,7 @@ describe('better auth on the application database', () => {
 
   it('hands out the stored access token, decrypted', async () => {
     expect.hasAssertions()
+
     const { accessToken } = await setup()
 
     await expect(accessToken(false)).resolves.toBe('stored-access-token')
@@ -190,6 +197,7 @@ describe('better auth on the application database', () => {
 
   it('refreshes on demand and stores the rotated tokens encrypted', async () => {
     expect.hasAssertions()
+
     const { accessToken, storedAccount } = await setup()
     const tokenEndpoint = fakeTokenEndpoint(() =>
       Response.json({
@@ -203,6 +211,7 @@ describe('better auth on the application database', () => {
     await expect(accessToken(true)).resolves.toBe('fresh-access-token')
 
     const stored = await storedAccount()
+
     expect(
       tokenEndpoint.mock.calls.map(([url]) => (url instanceof Request ? url.url : url.toString())),
     ).toStrictEqual([TOKEN_ENDPOINT])
@@ -217,6 +226,7 @@ describe('better auth on the application database', () => {
     ['the token endpoint is down', httpStatus.serviceUnavailable],
   ])('asks to sign in again when %s', async (_, status) => {
     expect.hasAssertions()
+
     const { accessToken } = await setup()
     fakeTokenEndpoint(() => Response.json({ error: 'invalid_grant' }, { status }))
 
@@ -225,6 +235,7 @@ describe('better auth on the application database', () => {
 
   it('signs in to the demo mailbox in development', async () => {
     expect.hasAssertions()
+
     const { auth } = await setup()
 
     const response = await auth.handler(new Request('http://localhost:3000/api/auth/demo/sign-in'))
@@ -240,6 +251,7 @@ describe('better auth on the application database', () => {
 
   it('starts the demo calendars afresh on every demo sign-in', async () => {
     expect.hasAssertions()
+
     const { auth, database } = await setup()
     await auth.handler(new Request('http://localhost:3000/api/auth/demo/sign-in'))
     const [demoAccount] = await database.db

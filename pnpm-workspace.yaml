@@ -18,11 +18,11 @@ peerDependencyRules:
     vitest: '*'
 
 catalog:
-  vite: npm:@voidzero-dev/vite-plus-core@1.5.0
-  vitest: 5.1.0
-  vite-plus: 1.5.0
-  '@vitest/browser-playwright': 5.1.0
-  '@vitest/coverage-v8': 5.1.0
+  vite: npm:@voidzero-dev/vite-plus-core@8.4.0
+  vitest: 5.1.2
+  vite-plus: 1.9.0
+  '@vitest/browser-playwright': 5.1.2
+  '@vitest/coverage-v8': 5.1.2
 
 patchedDependencies:
   '@microsoft/msgraph-sdk-core@1.0.0-preview.17': patches/@microsoft__msgraph-sdk-core@1.0.0-preview.17.patch

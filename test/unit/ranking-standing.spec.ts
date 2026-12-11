@@ -47,6 +47,7 @@ describe('ranking: standing', () => {
 
   it('stores no address and no mail content', async () => {
     expect.hasAssertions()
+
     const { db } = await rankingFakes.synced({
       unread: [envelope('m1', { subject: 'Vendor review', text: 'Does Thursday work?' })],
       sent: [sent(NOW.toISOString(), [lena])],
@@ -56,11 +57,13 @@ describe('ranking: standing', () => {
       await db.select().from(schema.mailboxProfiles),
       await db.select().from(schema.unreadMessages),
     ])
+
     expect(stored).not.toMatch(/@|lena|Vendor review|Thursday/i)
   })
 
   it('rescans Sent Items after a day, not in a starting batch, and recomputes the scores', async () => {
     expect.hasAssertions()
+
     const { db, accountIds } = await rankingFakes.database()
     const [accountId = ''] = accountIds
     const mailbox = rankingFakes.mailbox(accountId, { unread: [envelope('m1')] })
@@ -84,6 +87,7 @@ describe('ranking: standing', () => {
 
   it('rescans when the profile was hashed with another key, and takes the facts anew', async () => {
     expect.hasAssertions()
+
     const { db, accountIds } = await rankingFakes.database()
     const [accountId = ''] = accountIds
     const judge = fakeJudge()
@@ -101,6 +105,7 @@ describe('ranking: standing', () => {
       .select()
       .from(schema.unreadMessages)
       .where(eq(schema.unreadMessages.accountId, accountId))
+
     expect(mailbox.provider.listSent).toHaveBeenCalledTimes(2)
     expect(profile?.factsCheck).toBe(facts.check(otherKey))
     expect(Object.keys(profile?.correspondents ?? {})).toStrictEqual([otherKey.hash(lena.email)])
@@ -111,6 +116,7 @@ describe('ranking: standing', () => {
 
   it('takes the facts anew when they gained a signal (another facts check), without asking the judge', async () => {
     expect.hasAssertions()
+
     const { db, accountIds } = await rankingFakes.database()
     const [accountId = ''] = accountIds
     const judge = fakeJudge()
@@ -122,6 +128,7 @@ describe('ranking: standing', () => {
     await sync.step(mailbox, dependencies, { start: false })
 
     const [row] = await db.select().from(schema.unreadMessages)
+
     await expect(indexStore.profile(db, accountId)).resolves.toMatchObject({
       factsCheck: facts.check(key),
     })
@@ -134,6 +141,7 @@ describe('ranking: standing', () => {
 
   it('recomputes the stored scores when the weights changed, and stores their version', async () => {
     expect.hasAssertions()
+
     const { db, accountIds } = await rankingFakes.database()
     const [accountId = ''] = accountIds
     const mailbox = rankingFakes.mailbox(accountId, { unread: [envelope('m1')] })

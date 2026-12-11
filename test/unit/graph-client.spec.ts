@@ -73,6 +73,7 @@ function notFound(): Response {
 describe('graph client', () => {
   it("calls Graph through the SDK with the connection's token", async () => {
     expect.hasAssertions()
+
     const fetch = answering(status(httpStatus.ok, { id: 'message-1', subject: 'Vendor review' }))
 
     const message = await withSession(connection(), session =>
@@ -80,13 +81,16 @@ describe('graph client', () => {
     )
 
     expect(message).toMatchObject({ id: 'message-1', subject: 'Vendor review' })
+
     const [input, init] = fetch.mock.calls[0] ?? []
+
     expect(input && urlOf(input).href).toBe(`${GRAPH}/me/messages/message-1`)
     expect(headersOf(init).get('Authorization')).toBe('Bearer stored-token')
   })
 
   it('sends a header of several preferences as one value', async () => {
     expect.hasAssertions()
+
     const fetch = answering(status(httpStatus.ok, { value: [] }))
 
     await withSession(connection(), session =>
@@ -102,6 +106,7 @@ describe('graph client', () => {
 
   it('collects entries across pages up to the limit, and says whether Graph has more', async () => {
     expect.hasAssertions()
+
     const fetch = fakeGraphs.useFetch(
       vi.fn<typeof globalThis.fetch>(async input => {
         const page = Number(urlOf(input).searchParams.get('page') ?? 0)
@@ -133,6 +138,7 @@ describe('graph client', () => {
 
   it('does not send the token to a host other than Graph', async () => {
     expect.hasAssertions()
+
     const fetch = fakeGraphs.useFetch(
       vi.fn<typeof globalThis.fetch>(async input =>
         urlOf(input).host === 'graph.microsoft.com'
@@ -159,6 +165,7 @@ describe('graph client', () => {
 
   it('tries a throttled call again as Graph says, and a send only when Graph did not process it', async () => {
     expect.hasAssertions()
+
     function reply(): Promise<void> {
       return withSession(connection(), session =>
         session.api.me.messages
@@ -172,6 +179,7 @@ describe('graph client', () => {
     const busy = answering(status(httpStatus.serviceUnavailable), status(httpStatus.accepted))
     await reply()
     const timedOut = answering(status(httpStatus.gatewayTimeout), status(httpStatus.accepted))
+
     await expect(reply()).rejects.toMatchObject({ kind: 'unavailable' })
 
     expect([throttled, busy, timedOut].map(fetch => fetch.mock.calls.length)).toStrictEqual([
@@ -181,6 +189,7 @@ describe('graph client', () => {
 
   it('reports what Graph said, as unavailable unless the caller makes something else of it', async () => {
     expect.hasAssertions()
+
     answering(notFound)
     const failure = vi.fn<(refusal: Graph.Refusal) => Error>(
       () => new MailError('consent', 'Missing permission'),
@@ -209,6 +218,7 @@ describe('graph client', () => {
 
   it('reports no status when no answer came, or one the SDK cannot read', async () => {
     expect.hasAssertions()
+
     const statuses: (number | undefined)[] = []
     function failure(refusal: Graph.Refusal): Error {
       statuses.push(refusal.status)
@@ -227,6 +237,7 @@ describe('graph client', () => {
 
     for (const fetch of answers) {
       fakeGraphs.useFetch(fetch)
+
       // eslint-disable-next-line eslint/no-await-in-loop
       await expect(
         withSession(connection(), session => session.api.me.messages.get(), { failure }),
@@ -238,6 +249,7 @@ describe('graph client', () => {
 
   it('refreshes a refused token once, then asks to sign in again', async () => {
     expect.hasAssertions()
+
     const fetch = answering(
       status(httpStatus.unauthorized, { error: { code: 'InvalidAuthenticationToken' } }),
     )
@@ -253,6 +265,7 @@ describe('graph client', () => {
 
   it('sends requests in JSON batches of 20, each with its headers and body, and answers them in order', async () => {
     expect.hasAssertions()
+
     const graph = fakeGraphs.graph(request => ({
       status: httpStatus.ok,
       body: { id: messageIdOf(request.url), isRead: true },
@@ -286,6 +299,7 @@ describe('graph client', () => {
 
   it('reads a refusal inside a batch as the SDK reads one of a call on its own', async () => {
     expect.hasAssertions()
+
     fakeGraphs.graph(request =>
       messageIdOf(request.url) === 'gone'
         ? {
@@ -327,6 +341,7 @@ describe('graph client', () => {
 
   it('tries a throttled batch again as a whole, but not a request Graph refused inside it', async () => {
     expect.hasAssertions()
+
     const fetch = answering(status(httpStatus.tooManyRequests), () =>
       fakeGraphs.batchAnswer([{ id: '0' }], () => ({ status: httpStatus.serviceUnavailable })),
     )
@@ -343,6 +358,7 @@ describe('graph client', () => {
 
   it('refreshes a token that Graph refused inside a batch, and sends the batch again', async () => {
     expect.hasAssertions()
+
     const graph = fakeGraphs.graph(request =>
       request.headers.Authorization === 'Bearer stored-token'
         ? { status: httpStatus.unauthorized }
@@ -365,6 +381,7 @@ describe('graph client', () => {
 
   it('collects several collections, their first pages in one batch', async () => {
     expect.hasAssertions()
+
     const graph = fakeGraphs.graph(request => {
       const folder = /mailFolders\/(?<folder>\w+)/.exec(request.url.pathname)?.groups?.folder
       return request.url.searchParams.has('page')

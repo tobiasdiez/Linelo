@@ -85,6 +85,7 @@ describe('ranking: the demo threads (golden)', () => {
 
   it('explain themselves as the example threads say, with the suggestion where it belongs', async () => {
     expect.hasAssertions()
+
     const fixtures = new Map(createInboxFixtures(NOW).map(item => [item.thread.id, item]))
     const handled = 'Nothing to act on'
 
@@ -94,6 +95,7 @@ describe('ranking: the demo threads (golden)', () => {
       const fixture = fixtures.get(item.thread.id.split(':')[1] ?? '')
       // The example threads also show suggestions only a future model can make (reply drafts)
       const onlyHandled = fixture?.suggestions.every(suggestion => suggestion.label === handled)
+
       expect({
         thread: fixture?.thread.id,
         whyShown: item.whyShown,
