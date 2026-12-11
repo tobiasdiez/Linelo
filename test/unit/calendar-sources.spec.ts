@@ -6,7 +6,6 @@ import { eq } from 'drizzle-orm'
 import schemaCheck from './schema-check'
 import sources from '#server/calendar/sources'
 
-const { refusalOf } = calendarFakes
 const NOW = new Date('2026-11-17T12:00:00Z')
 
 describe('calendar sources', () => {
@@ -44,18 +43,14 @@ describe('calendar sources', () => {
     const setup = await calendarFakes.setup()
     const context = setup.dependencies(NOW)
 
-    const refused = await Promise.all([
-      refusalOf(
-        sources.add(context, setup.userId, { kind: 'outlook', externalId: 'calendar-main' }),
-      ),
-      refusalOf(
-        sources.add(context, setup.userId, { kind: 'outlook', externalId: 'calendar-unknown' }),
-      ),
+    const refused = await Promise.allSettled([
+      sources.add(context, setup.userId, { kind: 'outlook', externalId: 'calendar-main' }),
+      sources.add(context, setup.userId, { kind: 'outlook', externalId: 'calendar-unknown' }),
     ])
 
-    expect(refused).toStrictEqual([
-      { refusal: 'invalid', message: 'That is your main calendar' },
-      { refusal: 'not-found', message: 'No such calendar' },
+    expect(refused).toMatchObject([
+      { status: 'rejected', reason: { kind: 'invalid', message: 'That is your main calendar' } },
+      { status: 'rejected', reason: { kind: 'not-found', message: 'No such calendar' } },
     ])
     await expect(setup.db.select().from(schema.calendarSources)).resolves.toStrictEqual([])
   })
@@ -114,14 +109,14 @@ describe('calendar sources', () => {
 
     const context = setup.dependencies(NOW)
 
-    const removed = await Promise.all([
-      refusalOf(sources.remove(context, setup.userId, others)),
-      refusalOf(sources.remove(context, setup.userId, 'robotics')),
+    const removed = await Promise.allSettled([
+      sources.remove(context, setup.userId, others),
+      sources.remove(context, setup.userId, 'robotics'),
     ])
 
-    expect(removed).toStrictEqual([
-      { refusal: 'not-found', message: 'No such calendar source' },
-      { refusal: 'not-found', message: 'No such calendar source' },
+    expect(removed).toMatchObject([
+      { status: 'rejected', reason: { kind: 'not-found', message: 'No such calendar source' } },
+      { status: 'rejected', reason: { kind: 'not-found', message: 'No such calendar source' } },
     ])
     await expect(sources.active(setup.db, setup.otherUserId)).resolves.toHaveLength(1)
   })
