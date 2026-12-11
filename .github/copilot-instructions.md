@@ -31,6 +31,7 @@ Vue:
 - Area-specific Vue components belong in a matching PascalCase subfolder under `app/components` such as `app/components/Inbox`.
 - A component's path is its name: `app/components/Inbox/Composer/Reply.vue` is `<InboxComposerReply>`. Don't repeat the folder in the file name (`Inbox/Screen.vue`, not `Inbox/InboxScreen.vue`), and give components that share a prefix a subfolder where it reads well.
 - Every new Vue component must have a colocated `.stories.vue` file
+- UI behaviour that more than one component or page needs is a composable in `app/composables`, such as `useShortcuts` for keyboard shortcuts (in place of `defineShortcuts`, so held-down keys and open menus are handled alike), `useDelayedPending` for a spinner that waits out quick answers, and `useFocusRegistry` to move focus to a control by its key.
 
 Types:
 

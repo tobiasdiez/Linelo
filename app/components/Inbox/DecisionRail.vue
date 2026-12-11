@@ -18,8 +18,6 @@ type ComposerAction = Extract<TerminalAction['kind'], 'reply' | 'delegate'>
 type InstantChoice = Pick<HandledSuggestion, 'kind'> | Pick<TaskSuggestion, 'kind' | 'task'>
 
 const MAX_SUGGESTIONS = 3
-/** Waits shorter than this show no spinner, so quick answers do not flicker. */
-const PENDING_DELAY_MS = 300
 
 const { item, busy = false } = defineProps<{
   item: QueueItem
@@ -76,28 +74,21 @@ const forwardNote = ref('')
 
 /** The control that started the action in flight, shown with a spinner once the wait is noticeable. */
 const pressed = shallowRef<{ action?: TerminalAction['kind']; suggestionId?: string }>({})
-const showPending = ref(false)
-const pendingTimer: { id?: ReturnType<typeof setTimeout> } = {}
+const showPending = useDelayedPending(() => busy)
 /** Where focus was when the action started, to put it back if the action fails. */
 const focusBeforeBusy = shallowRef<HTMLElement>()
 
 /*
- * While busy: the spinner on the pressed control once the wait is noticeable. The
- * actions and composer fields keep focus while busy, but a control that gets
+ * The actions and composer fields keep focus while busy, but a control that gets
  * disabled (Back, the follow-up checkbox) drops it. If the action fails, the item
  * stays, and focus goes back.
  */
 watch(
   () => busy,
   async isBusy => {
-    clearTimeout(pendingTimer.id)
-    showPending.value = false
     if (isBusy) {
       focusBeforeBusy.value =
         document.activeElement instanceof HTMLElement ? document.activeElement : undefined
-      pendingTimer.id = setTimeout(() => {
-        showPending.value = true
-      }, PENDING_DELAY_MS)
       return
     }
     await nextTick()
@@ -109,7 +100,6 @@ watch(
   },
   { flush: 'sync' },
 )
-onBeforeUnmount(() => clearTimeout(pendingTimer.id))
 
 function toAction(choice: InstantChoice): TerminalAction {
   return choice.kind === 'task' ? { kind: 'task', task: choice.task } : { kind: 'handled' }
