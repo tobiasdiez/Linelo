@@ -19,6 +19,7 @@ async function setupWeek() {
 describe('calendar week', () => {
   it('answers the main calendar of the range with the suggestions in it', async () => {
     expect.hasAssertions()
+
     const setup = await setupWeek()
     setup.fake.main.push(
       event({
@@ -56,16 +57,20 @@ describe('calendar week', () => {
 
   it('reads the main calendar and the sources once, up to the horizon, in one tick', async () => {
     expect.hasAssertions()
+
     const setup = await setupWeek()
 
     await week.load(setup.dependencies(NOW), setup.userId, WEEK)
 
     const horizon = { from: WEEK.from, to: '2026-12-17T12:00:00.000Z' }
+
     expect(setup.fake.provider.listMainEvents).toHaveBeenCalledExactlyOnceWith(
       setup.account.connection,
       horizon,
     )
+
     const readers = setup.fake.provider.reader.mock.results.map(result => result.value)
+
     expect(readers.map(reader => vi.mocked(reader.listEvents).mock.calls)).toStrictEqual([
       [[horizon]],
       [[horizon]],
@@ -95,6 +100,7 @@ describe('calendar week', () => {
 
   it('says more waits in later weeks, from the tail', async () => {
     expect.hasAssertions()
+
     const setup = await setupWeek()
     setup.fake
       .calendar('calendar-choir')
@@ -109,6 +115,7 @@ describe('calendar week', () => {
 
   it('names a source that did not answer, and still answers the week', async () => {
     expect.hasAssertions()
+
     const setup = await setupWeek()
     setup.fake.calendar('calendar-choir').failure = new MailError('consent', 'Sharing stopped')
     setup.fake.calendar('calendar-robotics').events.push(event({ id: 'build-night' }))
@@ -121,6 +128,7 @@ describe('calendar week', () => {
 
   it('fails when the main calendar does not answer', async () => {
     expect.hasAssertions()
+
     const setup = await setupWeek()
     setup.fake.provider.listMainEvents.mockRejectedValueOnce(
       new MailError('consent', 'No calendar access'),
@@ -133,6 +141,7 @@ describe('calendar week', () => {
 
   it('names the source of a copy, also for the occurrences of a copied series', async () => {
     expect.hasAssertions()
+
     const setup = await setupWeek()
     setup.fake.main.push(
       event({ id: 'copy-single', start: '2026-11-19T17:00:00Z', end: '2026-11-19T19:00:00Z' }),
@@ -172,6 +181,7 @@ describe('calendar week', () => {
 
   it('says when no other calendars are chosen', async () => {
     expect.hasAssertions()
+
     const setup = await calendarFakes.setup()
 
     await expect(week.load(setup.dependencies(NOW), setup.userId, WEEK)).resolves.toMatchObject({

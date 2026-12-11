@@ -76,6 +76,7 @@ async function rowOf(setup: Setup, id: string) {
 describe('calendar sync: the window', () => {
   it('updates a copy whose source changed, and deletes one whose source was cancelled', async () => {
     expect.hasAssertions()
+
     const setup = await setupSync()
     const buildNight = event({ id: 'build-night', title: 'Build night' })
     const demoDay = event({
@@ -115,6 +116,7 @@ describe('calendar sync: the window', () => {
 
   it('keeps the subject, body and location of a copy the user edited, and takes the new times', async () => {
     expect.hasAssertions()
+
     const setup = await setupSync()
     const buildNight = event({ id: 'build-night', title: 'Build night', location: 'Lab 2' })
     setup.robotics.events.push(buildNight)
@@ -152,6 +154,7 @@ describe('calendar sync: the window', () => {
 
   it('reports a source that does not answer once, and keeps its copies', async () => {
     expect.hasAssertions()
+
     const setup = await setupSync()
     setup.robotics.events.push(event({ id: 'build-night' }))
     const id = await accept(setup, 'build-night')
@@ -166,6 +169,7 @@ describe('calendar sync: the window', () => {
 
   it('reports a source that refuses access by name, and does not ask for access itself', async () => {
     expect.hasAssertions()
+
     const setup = await setupSync()
     setup.robotics.events.push(event({ id: 'build-night' }))
     await accept(setup, 'build-night')
@@ -180,6 +184,7 @@ describe('calendar sync: the window', () => {
 
   it('does not read sources that have no copies: the week names those', async () => {
     expect.hasAssertions()
+
     const setup = await setupSync()
     setup.robotics.failure = new MailError('unavailable', 'Down')
 
@@ -189,6 +194,7 @@ describe('calendar sync: the window', () => {
 
   it('skips a row that was undone while the run was going', async () => {
     expect.hasAssertions()
+
     const setup = await setupSync()
     const buildNight = event({ id: 'build-night', title: 'Build night' })
     setup.robotics.events.push(buildNight)
@@ -207,6 +213,7 @@ describe('calendar sync: the window', () => {
 
   it('deletes at most the cap per run, and the rest in the next', async () => {
     expect.hasAssertions()
+
     const setup = await setupSync()
     const events = ['one', 'two', 'three'].map((id, index) =>
       event({
@@ -236,6 +243,7 @@ describe('calendar sync: the window', () => {
 
   it('stops when over its time budget', async () => {
     expect.hasAssertions()
+
     const setup = await setupSync()
     const buildNight = event({ id: 'build-night' })
     setup.robotics.events.push(buildNight)
@@ -257,6 +265,7 @@ describe('calendar sync: the window', () => {
 describe('calendar sync: the full reconcile', () => {
   it('runs at most every 5 minutes, and once for parallel runs', async () => {
     expect.hasAssertions()
+
     const setup = await setupSync()
     setup.robotics.series.set('club', series({ id: 'club' }))
     await accept(setup, 'club')
@@ -270,11 +279,13 @@ describe('calendar sync: the full reconcile', () => {
       (sum, reader) => sum + vi.mocked(reader.getSeries).mock.calls.length,
       0,
     )
+
     expect(seriesReads).toBe(2)
   })
 
   it('takes a changed pattern of a series to its copy', async () => {
     expect.hasAssertions()
+
     const setup = await setupSync()
     setup.robotics.series.set('club', series({ id: 'club' }))
     const id = await accept(setup, 'club')
@@ -298,6 +309,7 @@ describe('calendar sync: the full reconcile', () => {
 
   it('removes a date cancelled in the source from the copy of a series', async () => {
     expect.hasAssertions()
+
     const setup = await setupSync()
     setup.robotics.series.set('club', series({ id: 'club' }))
     await accept(setup, 'club')
@@ -313,6 +325,7 @@ describe('calendar sync: the full reconcile', () => {
 
   it('deletes the copy of a gone event while its calendar answers, and keeps it while it does not', async () => {
     expect.hasAssertions()
+
     const setup = await setupSync()
     const later = event({
       id: 'later',
@@ -336,6 +349,7 @@ describe('calendar sync: the full reconcile', () => {
 
   it('updates a single event further ahead than the window', async () => {
     expect.hasAssertions()
+
     const setup = await setupSync()
     const later = event({ id: 'later', start: '2027-03-01T10:00:00Z', end: '2027-03-01T16:00:00Z' })
     setup.robotics.events.push(later)
@@ -353,6 +367,7 @@ describe('calendar sync: the full reconcile', () => {
 
   it('turns a copy deleted in Outlook into a dismissal, so the event is not offered again', async () => {
     expect.hasAssertions()
+
     const setup = await setupSync()
     setup.robotics.events.push(event({ id: 'build-night' }))
     const id = await accept(setup, 'build-night')
@@ -370,6 +385,7 @@ describe('calendar sync: the full reconcile', () => {
 
   it('repairs a row left without a copy, with the same transaction', async () => {
     expect.hasAssertions()
+
     const setup = await setupSync()
     setup.robotics.events.push(event({ id: 'build-night' }))
     const [row] = await setup.db
@@ -401,6 +417,7 @@ describe('calendar sync: the full reconcile', () => {
 
   it('leaves a row without a copy alone while its accept may still be running', async () => {
     expect.hasAssertions()
+
     const setup = await setupSync()
     setup.robotics.events.push(event({ id: 'build-night' }))
     await setup.db.insert(schema.calendarDecisions).values({
@@ -418,6 +435,7 @@ describe('calendar sync: the full reconcile', () => {
 
   it('goes on with the other sources when one fails, and runs again a little sooner', async () => {
     expect.hasAssertions()
+
     const setup = await setupSync()
     const choirId = await setup.addSource('calendar-choir', { name: 'Choir' })
     const choir = setup.fake.calendar('calendar-choir')
@@ -457,6 +475,7 @@ describe('calendar sync: the full reconcile', () => {
 
   it('goes on with the other sources when one fails after listing its window', async () => {
     expect.hasAssertions()
+
     const setup = await setupSync()
     const choirId = await setup.addSource('calendar-choir', { name: 'Choir' })
     const choir = setup.fake.calendar('calendar-choir')
@@ -500,6 +519,7 @@ describe('calendar sync: the full reconcile', () => {
 
   it('keeps going past a copy that fails, and runs again a little sooner, not on every visit', async () => {
     expect.hasAssertions()
+
     const setup = await setupSync()
     setup.robotics.series.set('club', series({ id: 'club' }))
     setup.robotics.series.set('talks', series({ id: 'talks' }))
@@ -531,6 +551,7 @@ describe('calendar sync: the full reconcile', () => {
 
   it('moves the rows it looked at to the back, leaves the ones the budget skipped in front, and gives past ones no slot', async () => {
     expect.hasAssertions()
+
     const setup = await setupSync()
     const later = [
       event({ id: 'spring', start: '2027-03-01T10:00:00Z', end: '2027-03-01T11:00:00Z' }),
@@ -571,8 +592,10 @@ describe('calendar sync: the full reconcile', () => {
     await expect(rowOf(setup, unchanged)).resolves.toMatchObject({ updatedAt: NOW })
     await expect(rowOf(setup, updated)).resolves.toMatchObject({ updatedAt: NOW })
     await expect(rowOf(setup, skipped)).resolves.toMatchObject({ updatedAt: before?.updatedAt })
+
     // Only summer's copy was written
     const summer = await rowOf(setup, updated)
+
     expect(setup.fake.provider.updateEvent.mock.calls.map(call => call[1])).toStrictEqual([
       summer?.copyEventId,
     ])

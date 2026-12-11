@@ -27,6 +27,7 @@ function rows(setup: Awaited<ReturnType<typeof setupWithSource>>) {
 describe('calendar decisions: accept', () => {
   it('writes the row first, then the copy with the row as transaction, then its ids', async () => {
     expect.hasAssertions()
+
     const setup = await setupWithSource()
     setup.robotics.events.push(
       event({ id: 'build-night', title: 'Build night', location: 'Lab 2' }),
@@ -44,6 +45,7 @@ describe('calendar decisions: accept', () => {
     const outcome = await setup.decide('build-night')
 
     const [row] = await rows(setup)
+
     expect(seen).toStrictEqual([
       // The database answers null for an empty column
       // eslint-disable-next-line unicorn/no-null
@@ -86,6 +88,7 @@ describe('calendar decisions: accept', () => {
 
   it('accepts once when two tabs accept at the same time: one row, one copy, one transaction', async () => {
     expect.hasAssertions()
+
     const setup = await setupWithSource()
     setup.robotics.events.push(event({ id: 'build-night' }))
 
@@ -97,6 +100,7 @@ describe('calendar decisions: accept', () => {
     const answers = outcomes.map(outcome =>
       'result' in outcome && outcome.body.id === stored[0]?.id ? 'the row' : outcome,
     )
+
     expect({
       rows: stored.length,
       copies: [...setup.fake.copies.keys()],
@@ -119,6 +123,7 @@ describe('calendar decisions: accept', () => {
 
   it('refuses a decision after one was made', async () => {
     expect.hasAssertions()
+
     const setup = await setupWithSource()
     setup.robotics.events.push(event({ id: 'build-night' }))
     await setup.decide('build-night')
@@ -138,6 +143,7 @@ describe('calendar decisions: accept', () => {
 
   it('keeps the row when the copy failed in a way that may have reached Graph, and a retry makes one copy', async () => {
     expect.hasAssertions()
+
     const setup = await setupWithSource()
     setup.robotics.events.push(event({ id: 'build-night' }))
     const create = setup.fake.provider.createEvent.getMockImplementation()
@@ -148,6 +154,7 @@ describe('calendar decisions: accept', () => {
     })
 
     await expect(setup.decide('build-night')).rejects.toMatchObject({ kind: 'unavailable' })
+
     const [kept] = await rows(setup)
     const retried = await setup.decide('build-night')
 
@@ -170,6 +177,7 @@ describe('calendar decisions: accept', () => {
 
   it('takes the row back when Graph refused before creating anything, so the user can try again', async () => {
     expect.hasAssertions()
+
     const setup = await setupWithSource()
     setup.robotics.events.push(event({ id: 'build-night' }))
     setup.fake.provider.createEvent.mockRejectedValueOnce(
@@ -184,6 +192,7 @@ describe('calendar decisions: accept', () => {
 
   it('does not copy an event that is gone, cancelled, private, over, or a single occurrence', async () => {
     expect.hasAssertions()
+
     const setup = await setupWithSource()
     setup.robotics.events.push(
       event({ id: 'cancelled', cancelled: true }),
@@ -211,6 +220,7 @@ describe('calendar decisions: accept', () => {
 
   it('does not copy what is in the main calendar already', async () => {
     expect.hasAssertions()
+
     const setup = await setupWithSource()
     setup.robotics.events.push(event({ id: 'all-hands', iCalUId: 'all-hands-ical' }))
     setup.fake.main.push(event({ id: 'mine', iCalUId: 'all-hands-ical' }))
@@ -224,6 +234,7 @@ describe('calendar decisions: accept', () => {
 
   it('copies a series from its next occurrence and removes its cancelled dates in the horizon', async () => {
     expect.hasAssertions()
+
     const setup = await setupWithSource()
     setup.robotics.series.set(
       'club',
@@ -238,6 +249,7 @@ describe('calendar decisions: accept', () => {
     const outcome = await setup.decide('club')
 
     const [row] = await rows(setup)
+
     expect(outcome).toStrictEqual({
       result: 'created',
       body: { id: row?.id, decision: 'accepted' },
@@ -262,6 +274,7 @@ describe('calendar decisions: accept', () => {
 
   it('does not copy a series whose occurrences ahead are in the main calendar already', async () => {
     expect.hasAssertions()
+
     const setup = await setupWithSource()
     setup.robotics.series.set('club', series({ id: 'club' }))
     setup.robotics.events.push(
@@ -274,6 +287,7 @@ describe('calendar decisions: accept', () => {
 
   it('deletes a copy made after its decision was undone', async () => {
     expect.hasAssertions()
+
     const setup = await setupWithSource()
     setup.robotics.events.push(event({ id: 'build-night' }))
     setup.fake.provider.createEvent.mockImplementationOnce(async () => {
@@ -295,12 +309,14 @@ describe('calendar decisions: accept', () => {
 describe('calendar decisions: dismiss and undo', () => {
   it('dismisses an event of the source without touching the main calendar', async () => {
     expect.hasAssertions()
+
     const setup = await setupWithSource()
     setup.robotics.events.push(event({ id: 'concert' }))
 
     const outcome = await setup.decide('concert', 'dismiss')
 
     const [row] = await rows(setup)
+
     expect(outcome).toStrictEqual({
       result: 'created',
       body: { id: row?.id, decision: 'dismissed' },
@@ -313,6 +329,7 @@ describe('calendar decisions: dismiss and undo', () => {
 
   it('refuses to dismiss an event the source does not have, and a single occurrence of a series', async () => {
     expect.hasAssertions()
+
     const setup = await setupWithSource()
     setup.robotics.events.push(event({ id: 'club-1', seriesMasterId: 'club' }))
 
@@ -330,6 +347,7 @@ describe('calendar decisions: dismiss and undo', () => {
 
   it('takes over an accept that left no copy, and removes the copy Graph made after all', async () => {
     expect.hasAssertions()
+
     const setup = await setupWithSource()
     setup.robotics.events.push(event({ id: 'build-night' }))
     const create = setup.fake.provider.createEvent.getMockImplementation()
@@ -338,7 +356,9 @@ describe('calendar decisions: dismiss and undo', () => {
       await create?.(...args)
       throw new MailError('unavailable', 'Microsoft Graph did not answer')
     })
+
     await expect(setup.decide('build-night')).rejects.toMatchObject({ kind: 'unavailable' })
+
     const [accepted] = await rows(setup)
 
     const outcome = await setup.decide('build-night', 'dismiss')
@@ -356,10 +376,13 @@ describe('calendar decisions: dismiss and undo', () => {
 
   it('keeps an accept that left no copy when its copy cannot be checked, so Not for me can be tried again', async () => {
     expect.hasAssertions()
+
     const setup = await setupWithSource()
     setup.robotics.events.push(event({ id: 'build-night' }))
     setup.fake.provider.createEvent.mockRejectedValueOnce(new MailError('unavailable', 'Down'))
+
     await expect(setup.decide('build-night')).rejects.toMatchObject({ kind: 'unavailable' })
+
     setup.fake.provider.createEvent.mockRejectedValueOnce(new MailError('unavailable', 'Down'))
 
     await expect(setup.decide('build-night', 'dismiss')).rejects.toMatchObject({
@@ -371,6 +394,7 @@ describe('calendar decisions: dismiss and undo', () => {
 
   it('undoes an accept by deleting the copy and the row', async () => {
     expect.hasAssertions()
+
     const setup = await setupWithSource()
     setup.robotics.events.push(event({ id: 'build-night' }))
     const { id } = bodyOf(await setup.decide('build-night'))
@@ -388,6 +412,7 @@ describe('calendar decisions: dismiss and undo', () => {
 
   it("leaves another user's decision and source alone", async () => {
     expect.hasAssertions()
+
     const setup = await setupWithSource()
     const othersSource = await setup.addSource('calendar-jonas', {
       userId: setup.otherUserId,
@@ -427,6 +452,7 @@ describe('calendar decisions: dismiss and undo', () => {
 describe('calendar decisions: requests', () => {
   it('reads a well-formed request, and says what is wrong with others', async () => {
     expect.hasAssertions()
+
     const setup = await setupWithSource()
     const valid = { sourceId: setup.sourceId, eventId: 'AAMkAGI2=', decision: 'accept' }
     await setup.db
