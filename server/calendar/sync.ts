@@ -1,4 +1,4 @@
-import type { CalendarAccount, CalendarContext, EventContent, Outcome, SourceReader } from './types'
+import type { CalendarAccount, CalendarContext, EventContent, SourceReader } from './types'
 import type { CalendarEvent, CalendarSyncResponse, Removal } from '#shared/api/calendar'
 import { and, asc, eq, gt, inArray, isNull, lt, or } from 'drizzle-orm'
 import { calendarDecisions, users } from '../db/schema'
@@ -478,7 +478,7 @@ async function sync(
   { db, accounts, main, now }: CalendarContext,
   userId: string,
   { limits = DEFAULT_LIMITS, clock = Date.now }: { limits?: Limits; clock?: () => number } = {},
-): Promise<Outcome<CalendarSyncResponse>> {
+): Promise<CalendarSyncResponse> {
   const run: Run = {
     db,
     main,
@@ -536,10 +536,7 @@ async function sync(
     }
     await settleClaim(run, userId, claim.previous)
   }
-  return {
-    result: 'ok',
-    body: { updated: run.updated, removed: run.removed, unreachable: [...run.unreachable] },
-  }
+  return { updated: run.updated, removed: run.removed, unreachable: [...run.unreachable] }
 }
 
 const calendarSync = { sync, defaultLimits: DEFAULT_LIMITS }

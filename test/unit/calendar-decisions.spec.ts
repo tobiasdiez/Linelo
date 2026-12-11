@@ -5,8 +5,9 @@ import MailError from '#server/mail/mail-error'
 import calendarFakes from './calendar-fakes'
 import decisions from '#server/calendar/decisions'
 import { eq } from 'drizzle-orm'
+import schemaCheck from './schema-check'
 
-const { event, series, bodyOf } = calendarFakes
+const { event, series, refusalOf } = calendarFakes
 const NOW = new Date('2026-11-17T12:00:00Z')
 const decidedAlready = { refusal: 'conflict', message: 'Decided already' }
 
@@ -69,20 +70,17 @@ describe('calendar decisions: accept', () => {
     })
     // The copy as the provider read it back, named after its source
     expect(outcome).toStrictEqual({
-      result: 'created',
-      body: {
-        id: row?.id,
-        decision: 'accepted',
-        event: expect.objectContaining({
-          id: 'copy-1',
-          iCalUId: 'copy-1-ical',
-          title: 'Build night',
-          start: '2026-11-19T17:00:00Z',
-          version: 'copy-v1',
-          webLink: 'https://outlook.example/copy-1',
-          source: { name: 'Robotics Club' },
-        }),
-      },
+      id: row?.id,
+      decision: 'accepted',
+      event: expect.objectContaining({
+        id: 'copy-1',
+        iCalUId: 'copy-1-ical',
+        title: 'Build night',
+        start: '2026-11-19T17:00:00Z',
+        version: 'copy-v1',
+        webLink: 'https://outlook.example/copy-1',
+        source: { name: 'Robotics Club' },
+      }),
     })
   })
 
@@ -92,13 +90,24 @@ describe('calendar decisions: accept', () => {
     const setup = await setupWithSource()
     setup.robotics.events.push(event({ id: 'build-night' }))
 
-    const outcomes = await Promise.all([setup.decide('build-night'), setup.decide('build-night')])
+    // The decision, or the refusal
+    function settled(answer: ReturnType<typeof setup.decide>) {
+      return answer.then(
+        body => ({ body }),
+        async (error: unknown) => refusalOf(Promise.reject(error)),
+      )
+    }
+
+    const outcomes = await Promise.all([
+      settled(setup.decide('build-night')),
+      settled(setup.decide('build-night')),
+    ])
 
     const stored = await rows(setup)
     const transactions = setup.fake.provider.createEvent.mock.calls.map(call => call[2])
     // The second one either joins the first (same row, same transaction) or finds it done
     const answers = outcomes.map(outcome =>
-      'result' in outcome && outcome.body.id === stored[0]?.id ? 'the row' : outcome,
+      'body' in outcome && outcome.body.id === stored[0]?.id ? 'the row' : outcome,
     )
 
     expect({
@@ -129,8 +138,8 @@ describe('calendar decisions: accept', () => {
     await setup.decide('build-night')
 
     const outcomes = await Promise.all([
-      setup.decide('build-night'),
-      setup.decide('build-night', 'dismiss'),
+      refusalOf(setup.decide('build-night')),
+      refusalOf(setup.decide('build-night', 'dismiss')),
     ])
 
     expect(outcomes).toStrictEqual([
@@ -162,7 +171,7 @@ describe('calendar decisions: accept', () => {
 
     expect({
       kept: { decision: kept?.decision, copyEventId: kept?.copyEventId ?? 'none' },
-      retried: 'result' in retried && retried.body.id === kept?.id,
+      retried: retried.id === kept?.id,
       transactions: setup.fake.provider.createEvent.mock.calls.map(call => call[2]),
       copies: [...setup.fake.copies.keys()],
       after: after.map(row => [row.id, row.copyEventId]),
@@ -187,7 +196,7 @@ describe('calendar decisions: accept', () => {
     await expect(setup.decide('build-night')).rejects.toMatchObject({ kind: 'consent' })
 
     await expect(rows(setup)).resolves.toStrictEqual([])
-    expect(bodyOf(await setup.decide('build-night')).decision).toBe('accepted')
+    await expect(setup.decide('build-night')).resolves.toMatchObject({ decision: 'accepted' })
   })
 
   it('does not copy an event that is gone, cancelled, private, over, or a single occurrence', async () => {
@@ -202,12 +211,12 @@ describe('calendar decisions: accept', () => {
     )
 
     const outcomes = await Promise.all(
-      ['gone', 'cancelled', 'private', 'over', 'occurrence'].map(eventId => setup.decide(eventId)),
+      ['gone', 'cancelled', 'private', 'over', 'occurrence'].map(eventId =>
+        refusalOf(setup.decide(eventId)),
+      ),
     )
 
-    expect(
-      outcomes.map(outcome => ('refusal' in outcome ? outcome.message : outcome.result)),
-    ).toStrictEqual([
+    expect(outcomes.map(outcome => outcome.message)).toStrictEqual([
       'No such event',
       'No such event',
       'No such event',
@@ -225,7 +234,7 @@ describe('calendar decisions: accept', () => {
     setup.robotics.events.push(event({ id: 'all-hands', iCalUId: 'all-hands-ical' }))
     setup.fake.main.push(event({ id: 'mine', iCalUId: 'all-hands-ical' }))
 
-    await expect(setup.decide('all-hands')).resolves.toStrictEqual({
+    await expect(refusalOf(setup.decide('all-hands'))).resolves.toStrictEqual({
       refusal: 'conflict',
       message: 'Already in your calendar',
     })
@@ -250,10 +259,7 @@ describe('calendar decisions: accept', () => {
 
     const [row] = await rows(setup)
 
-    expect(outcome).toStrictEqual({
-      result: 'created',
-      body: { id: row?.id, decision: 'accepted' },
-    })
+    expect(outcome).toStrictEqual({ id: row?.id, decision: 'accepted' })
     expect(setup.fake.provider.createEvent).toHaveBeenCalledExactlyOnceWith(
       setup.account.connection,
       expect.objectContaining({
@@ -282,7 +288,7 @@ describe('calendar decisions: accept', () => {
     )
     setup.fake.main.push(event({ id: 'mine', iCalUId: 'club-1-ical' }))
 
-    await expect(setup.decide('club')).resolves.toMatchObject({ refusal: 'conflict' })
+    await expect(refusalOf(setup.decide('club'))).resolves.toMatchObject({ refusal: 'conflict' })
   })
 
   it('deletes a copy made after its decision was undone', async () => {
@@ -295,7 +301,7 @@ describe('calendar decisions: accept', () => {
       return { id: 'late-copy', version: 'v1' }
     })
 
-    await expect(setup.decide('build-night')).resolves.toStrictEqual({
+    await expect(refusalOf(setup.decide('build-night'))).resolves.toStrictEqual({
       refusal: 'conflict',
       message: 'Undone in the meantime',
     })
@@ -317,10 +323,7 @@ describe('calendar decisions: dismiss and undo', () => {
 
     const [row] = await rows(setup)
 
-    expect(outcome).toStrictEqual({
-      result: 'created',
-      body: { id: row?.id, decision: 'dismissed' },
-    })
+    expect(outcome).toStrictEqual({ id: row?.id, decision: 'dismissed' })
     // The database answers null for an empty column
     // eslint-disable-next-line unicorn/no-null
     expect(row).toMatchObject({ decision: 'dismissed', copyEventId: null })
@@ -334,8 +337,8 @@ describe('calendar decisions: dismiss and undo', () => {
     setup.robotics.events.push(event({ id: 'club-1', seriesMasterId: 'club' }))
 
     const outcomes = await Promise.all([
-      setup.decide('unknown', 'dismiss'),
-      setup.decide('club-1', 'dismiss'),
+      refusalOf(setup.decide('unknown', 'dismiss')),
+      refusalOf(setup.decide('club-1', 'dismiss')),
     ])
 
     expect(outcomes).toStrictEqual([
@@ -363,7 +366,7 @@ describe('calendar decisions: dismiss and undo', () => {
 
     const outcome = await setup.decide('build-night', 'dismiss')
 
-    expect(bodyOf(outcome)).toStrictEqual({ id: accepted?.id, decision: 'dismissed' })
+    expect(outcome).toStrictEqual({ id: accepted?.id, decision: 'dismissed' })
     expect(setup.fake.provider.createEvent.mock.calls.map(call => call[2])).toStrictEqual([
       accepted?.id,
       accepted?.id,
@@ -397,11 +400,10 @@ describe('calendar decisions: dismiss and undo', () => {
 
     const setup = await setupWithSource()
     setup.robotics.events.push(event({ id: 'build-night' }))
-    const { id } = bodyOf(await setup.decide('build-night'))
+    const { id } = await setup.decide('build-night')
 
-    const outcome = await decisions.undo(setup.dependencies(NOW), setup.userId, id)
+    await decisions.undo(setup.dependencies(NOW), setup.userId, id)
 
-    expect(outcome).toStrictEqual({ result: 'done', body: undefined })
     expect(setup.fake.provider.deleteEvent).toHaveBeenCalledExactlyOnceWith(
       setup.account.connection,
       'copy-1',
@@ -429,14 +431,18 @@ describe('calendar decisions: dismiss and undo', () => {
       })
       .returning()
 
+    const context = setup.dependencies(NOW)
+
     const outcomes = await Promise.all([
-      decisions.undo(setup.dependencies(NOW), setup.userId, othersDecision?.id ?? ''),
-      decisions.undo(setup.dependencies(NOW), setup.userId, 'not-a-uuid'),
-      decisions.decide(setup.dependencies(NOW), setup.userId, {
-        sourceId: othersSource,
-        eventId: 'event',
-        decision: 'dismiss',
-      }),
+      refusalOf(decisions.undo(context, setup.userId, othersDecision?.id)),
+      refusalOf(decisions.undo(context, setup.userId, 'not-a-uuid')),
+      refusalOf(
+        decisions.decide(context, setup.userId, {
+          sourceId: othersSource,
+          eventId: 'event',
+          decision: 'dismiss',
+        }),
+      ),
     ])
 
     expect(outcomes).toStrictEqual([
@@ -469,7 +475,7 @@ describe('calendar decisions: requests', () => {
         { ...valid, eventId: '../me/messages' },
         { ...valid, eventId: 'with space' },
         undefined,
-      ].map(value => decisions.parseRequest(value)),
+      ].map(value => schemaCheck.messageOf(decisions.decisionRequest, value)),
     ).toStrictEqual([
       valid,
       "decision must be 'accept' or 'dismiss'",
@@ -479,7 +485,7 @@ describe('calendar decisions: requests', () => {
       'eventId must be an event id',
       'The body must be a JSON object',
     ])
-    await expect(setup.decide('event', 'dismiss')).resolves.toStrictEqual({
+    await expect(refusalOf(setup.decide('event', 'dismiss'))).resolves.toStrictEqual({
       refusal: 'not-found',
       message: 'No such calendar source',
     })

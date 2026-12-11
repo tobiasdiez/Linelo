@@ -4,6 +4,7 @@ import MailError from '#server/mail/mail-error'
 import emailAddress from '#shared/utils/email-address'
 import mailFakes from './mail-fakes'
 import outgoing from '#server/mail/outgoing'
+import schemaCheck from './schema-check'
 
 const lena: Participant = { name: 'Lena Hartmann', email: 'lena@northwind.co' }
 const priya: Participant = { name: 'Priya Nair', email: 'priya@northwind.co' }
@@ -48,7 +49,7 @@ describe('outgoing mail: requests', () => {
     ['at the longest', { ...replyRequest, body: 'x'.repeat(MAX_TEXT) }],
     ['to the most recipients', { ...replyRequest, cc: people(MAX_RECIPIENTS - 1) }],
   ])('accepts a reply %s', (_, body) => {
-    expect(outgoing.validateReply(body)).toStrictEqual({ value: body })
+    expect(schemaCheck.fieldOf(outgoing.replyRequest, body)).toStrictEqual({ value: body })
   })
 
   it.each([
@@ -98,7 +99,7 @@ describe('outgoing mail: requests', () => {
     ['request', 'a list instead of an object', [replyRequest]],
     ['request', 'no object at all', 'reply'],
   ])('refuses a reply with a bad %s: %s', (field, _, body) => {
-    expect(outgoing.validateReply(body)).toStrictEqual({ field })
+    expect(schemaCheck.fieldOf(outgoing.replyRequest, body)).toStrictEqual({ field })
   })
 
   it.each([
@@ -106,7 +107,7 @@ describe('outgoing mail: requests', () => {
     ['without a note', { ...forwardRequest, note: '' }],
     ['marking the most messages', { ...forwardRequest, markAsRead: ids(MAX_MARK_AS_READ) }],
   ])('accepts a forward %s', (_, body) => {
-    expect(outgoing.validateForward(body)).toStrictEqual({ value: body })
+    expect(schemaCheck.fieldOf(outgoing.forwardRequest, body)).toStrictEqual({ value: body })
   })
 
   it.each([
@@ -120,7 +121,7 @@ describe('outgoing mail: requests', () => {
     ['markAsRead', 'a single id instead of a list', { ...forwardRequest, markAsRead: 'm3' }],
     ['cc', 'a cc it would silently drop', { ...forwardRequest, cc: [lena] }],
   ])('refuses a forward with a bad %s: %s', (field, _, body) => {
-    expect(outgoing.validateForward(body)).toStrictEqual({ field })
+    expect(schemaCheck.fieldOf(outgoing.forwardRequest, body)).toStrictEqual({ field })
   })
 })
 

@@ -1,4 +1,4 @@
-import type { CalendarContext, Outcome, SourceReader } from './types'
+import type { CalendarContext, SourceReader } from './types'
 import type {
   CalendarEvent,
   CalendarSuggestion,
@@ -9,31 +9,34 @@ import type {
 import { calendarDecisions, calendarSources } from '../db/schema'
 import calendarTime from '#shared/utils/calendar-time'
 import { eq } from 'drizzle-orm'
-import isRecord from '#shared/utils/is-record'
 import readers from './readers'
 import sources from './sources'
 import suggestions from './suggestions'
 import uniqueById from '#shared/utils/unique-by-id'
+import { z } from 'zod'
 
 /** A week, with room for the hour a DST change adds. */
 const MAX_RANGE_DAYS = 8
 const INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/
 
-function isInstant(value: unknown): value is string {
-  return typeof value === 'string' && INSTANT.test(value) && !Number.isNaN(Date.parse(value))
+const RANGE_PROBLEM = 'from and to must be ISO instants, from before to, at most 8 days apart'
+
+function isInstant(value: string): boolean {
+  return INSTANT.test(value) && !Number.isNaN(Date.parse(value))
 }
 
-/** Reads `?from=&to=`: two instants, `to` after `from`, at most 8 days apart; or says what is wrong. */
-function parseRange(value: unknown): TimeRange | string {
-  const problem = 'from and to must be ISO instants, from before to, at most 8 days apart'
-  if (!isRecord(value) || !isInstant(value.from) || !isInstant(value.to)) {
-    return problem
-  }
-  const length = Date.parse(value.to) - Date.parse(value.from)
+function isWeekLong({ from, to }: TimeRange): boolean {
+  const length = Date.parse(to) - Date.parse(from)
   return length > 0 && length <= MAX_RANGE_DAYS * calendarTime.MILLISECONDS_PER_DAY
-    ? { from: value.from, to: value.to }
-    : problem
 }
+
+/** `?from=&to=`: two instants, `to` after `from`, at most 8 days apart. */
+const weekRange: z.ZodType<TimeRange> = z
+  .object({
+    from: z.string(RANGE_PROBLEM).refine(isInstant, RANGE_PROBLEM),
+    to: z.string(RANGE_PROBLEM).refine(isInstant, RANGE_PROBLEM),
+  })
+  .refine(isWeekLong, RANGE_PROBLEM)
 
 function iso(time: number): string {
   return new Date(time).toISOString()
@@ -118,7 +121,7 @@ async function load(
   { db, accounts, main, now }: CalendarContext,
   userId: string,
   range: TimeRange,
-): Promise<Outcome<WeekResponse>> {
+): Promise<WeekResponse> {
   const active = await sources.active(db, userId)
   const { reads, tail } = readRanges(range, now)
   // Asked for in one tick, so each account sends one batch
@@ -151,17 +154,14 @@ async function load(
     )
     .map(event => withSource(event, copies))
   return {
-    result: 'ok',
-    body: {
-      events,
-      suggestions: suggestions.withSummaries(shown, await summaries(shown, readerOf)),
-      moreLater,
-      unreachable: unreachable.map(source => source.name),
-      sourceCount: active.length,
-    },
+    events,
+    suggestions: suggestions.withSummaries(shown, await summaries(shown, readerOf)),
+    moreLater,
+    unreachable: unreachable.map(source => source.name),
+    sourceCount: active.length,
   }
 }
 
-const week = { parseRange, load, readRanges }
+const week = { weekRange, load, readRanges }
 
 export default week

@@ -1,16 +1,23 @@
-import defineApiHandler from '../../utils/define-api-handler'
+import { defineEventHandler, readValidatedBody, sendNoContent } from 'h3'
 import outgoing from '../../mail/outgoing'
+import requireUser from '../../utils/require-user'
+import toApiError from '../../utils/to-api-error'
+import useServices from '../../utils/api-services'
 
 /** Forwards a message from one of the signed-in user's mailboxes, then marks the thread as read and resolves it in the index. */
-export default defineApiHandler({
-  body: outgoing.validateForward,
-  run: async ({ user, services: { mailboxesOf, ranking } }, request) => {
-    const forward = ranking.recording(outgoing.forward, ({ accountId, markAsRead }) => ({
-      accountId,
-      messageIds: markAsRead,
-      resolved: true,
-    }))
+export default defineEventHandler(async (event): Promise<undefined> => {
+  const user = await requireUser(event)
+  const request = await readValidatedBody(event, body => outgoing.forwardRequest.parse(body))
+  const { mailboxesOf, ranking } = useServices(event)
+  const forward = ranking.recording(outgoing.forward, ({ accountId, markAsRead }) => ({
+    accountId,
+    messageIds: markAsRead,
+    resolved: true,
+  }))
+  try {
     await forward(await mailboxesOf(user.id), request)
-    return { result: 'done', body: undefined }
-  },
+    sendNoContent(event)
+  } catch (error) {
+    throw toApiError(error)
+  }
 })

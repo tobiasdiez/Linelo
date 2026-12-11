@@ -1,4 +1,4 @@
-import type { CalendarContext, Outcome, ProviderCalendar } from './types'
+import type { CalendarContext, ProviderCalendar } from './types'
 import type {
   CalendarsResponse,
   ListedCalendar,
@@ -7,29 +7,26 @@ import type {
   SourceResponse,
 } from '#shared/api/calendar'
 import { and, asc, eq, isNull } from 'drizzle-orm'
+import RefusalError from './refusal-error'
 import { calendarSources } from '../db/schema'
-import isNonEmptyString from '#shared/utils/is-non-empty-string'
-import isRecord from '#shared/utils/is-record'
+import isUuid from '#shared/utils/is-uuid'
+import { z } from 'zod'
 
 type SourceRow = typeof calendarSources.$inferSelect
 
 /** The kinds this round reads. */
-const READABLE_KINDS: readonly SourceKind[] = ['outlook']
+const READABLE_KINDS = ['outlook'] as const satisfies readonly SourceKind[]
 
-function isKind(value: unknown): value is SourceKind {
-  return READABLE_KINDS.some(kind => kind === value)
-}
+const NO_CALENDAR = 'externalId must name one of your calendars'
 
-/** Reads the body of `POST /api/calendars/sources`, or says what is wrong with it. */
-function parseRequest(value: unknown): SourceRequest | string {
-  if (!isRecord(value) || !isNonEmptyString(value.externalId)) {
-    return 'externalId must name one of your calendars'
-  }
-  if (!isKind(value.kind)) {
-    return 'Unknown calendar kind'
-  }
-  return { kind: value.kind, externalId: value.externalId }
-}
+/** The body of `POST /api/calendars/sources`. */
+const sourceRequest: z.ZodType<SourceRequest> = z.object(
+  {
+    kind: z.enum(READABLE_KINDS, 'Unknown calendar kind'),
+    externalId: z.string(NO_CALENDAR).min(1, NO_CALENDAR),
+  },
+  NO_CALENDAR,
+)
 
 /** The user's sources that are not removed, oldest first. */
 function active(db: CalendarContext['db'], userId: string): Promise<SourceRow[]> {
@@ -79,7 +76,7 @@ function listedOf(calendar: ProviderCalendar, row: SourceRow | undefined): Liste
 async function listAvailable(
   { db, main }: CalendarContext,
   userId: string,
-): Promise<Outcome<CalendarsResponse>> {
+): Promise<CalendarsResponse> {
   const accountId = main.connection.account.id
   const [calendars, rows] = await Promise.all([
     main.provider.listCalendars(main.connection),
@@ -112,11 +109,8 @@ async function listAvailable(
     .filter(row => row.removedAt === null && !known.has(row.externalId))
     .map(row => listedOf({ externalId: row.externalId, name: row.name, isDefault: false }, row))
   return {
-    result: 'ok',
-    body: {
-      account: { id: accountId, address: main.connection.account.address },
-      calendars: [...listed, ...unlisted],
-    },
+    account: { id: accountId, address: main.connection.account.address },
+    calendars: [...listed, ...unlisted],
   }
 }
 
@@ -128,14 +122,14 @@ async function add(
   { db, main }: CalendarContext,
   userId: string,
   { kind, externalId }: SourceRequest,
-): Promise<Outcome<SourceResponse>> {
+): Promise<SourceResponse> {
   const calendars = await main.provider.listCalendars(main.connection)
   const calendar = calendars.find(entry => entry.externalId === externalId)
   if (!calendar) {
-    return { refusal: 'not-found', message: 'No such calendar' }
+    throw new RefusalError('not-found', 'No such calendar')
   }
   if (calendar.isDefault) {
-    return { refusal: 'invalid', message: 'That is your main calendar' }
+    throw new RefusalError('invalid', 'That is your main calendar')
   }
   const accountId = main.connection.account.id
   const [row] = await db
@@ -151,17 +145,25 @@ async function add(
   if (!row) {
     throw new Error('Adding the calendar source returned no row')
   }
-  return { result: 'created', body: row }
+  return row
 }
 
 /** Removes a source softly: its decisions stay. Removing it twice is fine. */
-async function remove({ db, now }: CalendarContext, userId: string, id: string): Promise<Outcome> {
+async function remove(
+  { db, now }: CalendarContext,
+  userId: string,
+  id: string | undefined,
+): Promise<void> {
+  const noSuchSource = new RefusalError('not-found', 'No such calendar source')
+  if (!isUuid(id)) {
+    throw noSuchSource
+  }
   const [row] = await db
     .select({ removedAt: calendarSources.removedAt })
     .from(calendarSources)
     .where(and(eq(calendarSources.id, id), eq(calendarSources.userId, userId)))
   if (!row) {
-    return { refusal: 'not-found', message: 'No such calendar source' }
+    throw noSuchSource
   }
   if (row.removedAt === null) {
     await db
@@ -169,9 +171,8 @@ async function remove({ db, now }: CalendarContext, userId: string, id: string):
       .set({ removedAt: now })
       .where(and(eq(calendarSources.id, id), eq(calendarSources.userId, userId)))
   }
-  return { result: 'done', body: undefined }
 }
 
-const sources = { parseRequest, active, listAvailable, add, remove }
+const sources = { sourceRequest, active, listAvailable, add, remove }
 
 export default sources

@@ -1,9 +1,20 @@
-import defineApiHandler, { described } from '../../utils/define-api-handler'
+import { defineEventHandler, readValidatedBody, setResponseStatus } from 'h3'
 import decisions from '../../calendar/decisions'
+import httpStatus from '#shared/utils/http-status'
+import requireUser from '../../utils/require-user'
+import toApiError from '../../utils/to-api-error'
+import useServices from '../../utils/api-services'
 
 /** Accepts a suggestion (a copy in the main calendar) or dismisses it. */
-export default defineApiHandler({
-  body: body => described('request', decisions.parseRequest(body)),
-  run: async ({ user, services }, decision) =>
-    decisions.decide(await services.calendarOf(user.id), user.id, decision),
+export default defineEventHandler(async event => {
+  const user = await requireUser(event)
+  const request = await readValidatedBody(event, body => decisions.decisionRequest.parse(body))
+  try {
+    const context = await useServices(event).calendarOf(user.id)
+    const decision = await decisions.decide(context, user.id, request)
+    setResponseStatus(event, httpStatus.created)
+    return decision
+  } catch (error) {
+    throw toApiError(error)
+  }
 })

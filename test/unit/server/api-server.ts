@@ -1,9 +1,11 @@
-import type { ApiServices, ApiUser } from '#server/utils/define-api-handler'
+import type { ApiServices, ApiUser } from '#server/utils/api-services'
 import { createApp, createRouter, eventHandler, toWebHandler } from 'h3'
 import type { EventHandler } from 'h3'
 import MailError from '#server/mail/mail-error'
 import type { Mailbox } from '#server/mail/types'
+import apiRequests from '#server/middleware/api-requests'
 import type createDatabase from '#server/db/client'
+import httpStatus from '#shared/utils/http-status'
 import isRecord from '#shared/utils/is-record'
 import queue from '#server/ranking/queue'
 import rankingFakes from '../ranking-fakes'
@@ -11,8 +13,9 @@ import resolutions from '#server/ranking/resolutions'
 import sync from '#server/ranking/sync'
 
 /*
- * The API handlers on h3, as Nitro serves them: routes by method and path, and the
- * services on every request (`server/middleware/services.ts`), here fakes.
+ * The API routes on h3, as Nitro serves them: the requests checked first
+ * (`server/middleware/api-requests.ts`), the services on every request
+ * (`server/middleware/services.ts`), here fakes, and the routes by method and path.
  */
 
 const MARA: ApiUser = { id: 'user-mara', name: 'Mara Lindqvist', email: 'mara@northwind.co' }
@@ -86,6 +89,7 @@ function serve(routes: Readonly<Record<string, EventHandler>>, apiServices: ApiS
     router.use(path, handler, method === 'get' || method === 'post' ? method : 'delete')
   }
   const app = createApp()
+  app.use(apiRequests)
   app.use(
     eventHandler(event => {
       event.context.services = apiServices
@@ -122,6 +126,30 @@ function errorOf({ status, body }: Answer) {
   return { status, statusMessage, ...(data === undefined ? {} : { data }) }
 }
 
-const apiServer = { mara: MARA, services, ranking, serve, errorOf }
+/**
+ * What a request schema found wrong, from h3's 400 (`Validation Error`, with the
+ * `ZodError` as `data`, its issues in its message): each issue's path and sentence.
+ * `undefined` for any other answer.
+ */
+function issuesOf({ status, body }: Answer): { path: unknown; message: unknown }[] | undefined {
+  const { statusMessage, data } = isRecord(body) ? body : {}
+  const { message } = isRecord(data) ? data : {}
+  if (
+    status !== httpStatus.badRequest ||
+    statusMessage !== 'Validation Error' ||
+    typeof message !== 'string'
+  ) {
+    return undefined
+  }
+  const issues: unknown = JSON.parse(message)
+  return Array.isArray(issues)
+    ? issues.map((issue: unknown) => {
+        const { path, message: sentence } = isRecord(issue) ? issue : {}
+        return { path, message: sentence }
+      })
+    : undefined
+}
+
+const apiServer = { mara: MARA, services, ranking, serve, errorOf, issuesOf }
 
 export default apiServer

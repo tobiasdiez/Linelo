@@ -7,7 +7,7 @@ import calendarSync from '#server/calendar/sync'
 import decisions from '#server/calendar/decisions'
 import { eq } from 'drizzle-orm'
 
-const { event, series, bodyOf } = calendarFakes
+const { event, series } = calendarFakes
 const NOW = new Date('2026-11-17T12:00:00Z')
 const MINUTE = 60_000
 /** Later than the throttle of the full reconcile. */
@@ -29,12 +29,12 @@ async function setupSync() {
 
 /** Accepts the source event through the real flow, so the row and the copy are as in the app. */
 async function accept(setup: Setup, eventId: string): Promise<string> {
-  const outcome = await decisions.decide(setup.dependencies(NOW), setup.userId, {
+  const { id } = await decisions.decide(setup.dependencies(NOW), setup.userId, {
     sourceId: setup.sourceId,
     eventId,
     decision: 'accept',
   })
-  return bodyOf(outcome).id
+  return id
 }
 
 async function sync(
@@ -42,7 +42,7 @@ async function sync(
   now = NOW,
   options: Parameters<typeof calendarSync.sync>[2] = {},
 ): Promise<CalendarSyncResponse> {
-  return bodyOf(await calendarSync.sync(setup.dependencies(now), setup.userId, options))
+  return calendarSync.sync(setup.dependencies(now), setup.userId, options)
 }
 
 async function syncedAt(setup: Setup): Promise<Date | null | undefined> {
@@ -442,13 +442,11 @@ describe('calendar sync: the full reconcile', () => {
     setup.robotics.series.set('club', series({ id: 'club' }))
     choir.series.set('rehearsal', series({ id: 'rehearsal' }))
     await accept(setup, 'club')
-    bodyOf(
-      await decisions.decide(setup.dependencies(NOW), setup.userId, {
-        sourceId: choirId,
-        eventId: 'rehearsal',
-        decision: 'accept',
-      }),
-    )
+    await decisions.decide(setup.dependencies(NOW), setup.userId, {
+      sourceId: choirId,
+      eventId: 'rehearsal',
+      decision: 'accept',
+    })
     choir.series.set(
       'rehearsal',
       series({ id: 'rehearsal', version: 'v2', start: '2026-11-19T19:00:00Z' }),
@@ -482,13 +480,11 @@ describe('calendar sync: the full reconcile', () => {
     setup.robotics.events.push(event({ id: 'build-night', title: 'Build night' }))
     choir.events.push(event({ id: 'rehearsal', title: 'Rehearsal' }))
     await accept(setup, 'build-night')
-    bodyOf(
-      await decisions.decide(setup.dependencies(NOW), setup.userId, {
-        sourceId: choirId,
-        eventId: 'rehearsal',
-        decision: 'accept',
-      }),
-    )
+    await decisions.decide(setup.dependencies(NOW), setup.userId, {
+      sourceId: choirId,
+      eventId: 'rehearsal',
+      decision: 'accept',
+    })
     // Both change; Robotics Club lists the change, then fails to read the event
     setup.robotics.events[0] = event({ id: 'build-night', title: 'Build night', version: 'v2' })
     choir.events[0] = event({ id: 'rehearsal', title: 'Rehearsal (moved)', version: 'v2' })
@@ -505,10 +501,7 @@ describe('calendar sync: the full reconcile', () => {
 
     const outcome = await calendarSync.sync(setup.dependencies(NOW), setup.userId)
 
-    expect(outcome).toStrictEqual({
-      result: 'ok',
-      body: { updated: 1, removed: [], unreachable: ['Robotics Club'] },
-    })
+    expect(outcome).toStrictEqual({ updated: 1, removed: [], unreachable: ['Robotics Club'] })
     expect([...setup.fake.copies.values()].map(copy => copy.content.subject)).toStrictEqual([
       'Build night',
       'Rehearsal (moved)',
