@@ -10,6 +10,7 @@ const NOW = new Date('2026-11-17T12:00:00Z')
 describe('calendar sources', () => {
   it('lists the main calendar first, marked, and the others with their sources', async () => {
     expect.hasAssertions()
+
     const setup = await calendarFakes.setup()
     const robotics = await setup.addSource('calendar-robotics')
     setup.fake.addCalendar('calendar-choir')
@@ -37,6 +38,7 @@ describe('calendar sources', () => {
 
   it('refuses the main calendar, and a calendar the account does not list', async () => {
     expect.hasAssertions()
+
     const setup = await calendarFakes.setup()
 
     const refused = await Promise.all([
@@ -59,6 +61,7 @@ describe('calendar sources', () => {
 
   it('removes softly, keeps the decisions, and clears the removal when added again', async () => {
     expect.hasAssertions()
+
     const setup = await calendarFakes.setup()
     setup.fake.addCalendar('calendar-robotics')
     const request = { kind: 'outlook', externalId: 'calendar-robotics' } as const
@@ -101,6 +104,7 @@ describe('calendar sources', () => {
 
   it("does not remove another user's source", async () => {
     expect.hasAssertions()
+
     const setup = await calendarFakes.setup()
     const others = await setup.addSource('calendar-jonas', {
       userId: setup.otherUserId,
@@ -115,6 +119,7 @@ describe('calendar sources', () => {
 
   it('refreshes cached names, and keeps listing a source the account stopped listing', async () => {
     expect.hasAssertions()
+
     const setup = await calendarFakes.setup()
     const renamed = await setup.addSource('calendar-robotics', { name: 'Robotics' })
     const unshared = await setup.addSource('calendar-unshared', { name: 'Old club' })

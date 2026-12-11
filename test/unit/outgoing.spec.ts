@@ -133,6 +133,7 @@ function recordConsoleErrors() {
 describe('outgoing mail: sending', () => {
   it('replies from the mailbox of the account, then marks the thread as read', async () => {
     expect.hasAssertions()
+
     const personal = mailFakes.mailbox('personal')
     const office = mailFakes.mailbox('office')
 
@@ -155,6 +156,7 @@ describe('outgoing mail: sending', () => {
 
   it('forwards with the note, then marks the thread as read, unless nothing was unread', async () => {
     expect.hasAssertions()
+
     const office = mailFakes.mailbox('office')
 
     await outgoing.forward([office], forwardRequest)
@@ -171,6 +173,7 @@ describe('outgoing mail: sending', () => {
 
   it('still succeeds when marking as read fails after sending, and logs it', async () => {
     expect.hasAssertions()
+
     const error = recordConsoleErrors()
     const office = mailFakes.mailbox('office')
     const failure = new MailError('unavailable', 'Graph is down')
@@ -187,6 +190,7 @@ describe('outgoing mail: sending', () => {
 
   it('marks nothing as read when sending failed', async () => {
     expect.hasAssertions()
+
     const office = mailFakes.mailbox('office')
     office.provider.reply.mockRejectedValue(new MailError('uncertain', 'Graph timed out'))
     office.provider.forward.mockRejectedValue(new MailError('unavailable', 'Graph said 503'))
@@ -202,6 +206,7 @@ describe('outgoing mail: sending', () => {
 
   it("refuses an account that is not one of the user's mailboxes", async () => {
     expect.hasAssertions()
+
     const personal = mailFakes.mailbox('personal')
 
     await expect(outgoing.reply([personal], replyRequest)).rejects.toMatchObject({

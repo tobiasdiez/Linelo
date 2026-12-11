@@ -78,11 +78,13 @@ function stateOf(body: unknown): Record<string, unknown> {
 describe('the Jev judge', () => {
   it('asks the three questions about the message, with the pinned model and the key', async () => {
     expect.hasAssertions()
+
     const { ask, judge, typesafe } = judgeWith()
 
     await ask()
 
     const [call] = typesafe.calls
+
     expect({
       url: call?.url.href,
       authorization: call?.headers.get('authorization'),
@@ -112,11 +114,13 @@ describe('the Jev judge', () => {
 
   it('asks its questions word for word under the version in its id', async () => {
     expect.hasAssertions()
+
     const { ask, judge, typesafe } = judgeWith()
 
     await ask()
 
     const body = typesafe.calls[0]?.body
+
     expect({ id: judge.id, questions: isRecord(body) ? body.questions : undefined }).toStrictEqual({
       id: 'jev-1.14.0/1',
       questions: QUESTIONS,
@@ -125,6 +129,7 @@ describe('the Jev judge', () => {
 
   it('sends the complete text, cut at 60,000 characters', async () => {
     expect.hasAssertions()
+
     const { judge, typesafe } = judgeWith()
     const long = judgeInput(
       rankingFakes.envelope('m1', { text: `${'x'.repeat(MAX_TEXT)}the end` }),
@@ -134,6 +139,7 @@ describe('the Jev judge', () => {
     await judge.judge(long, { signal: new AbortController().signal })
 
     const { email } = stateOf(typesafe.calls[0]?.body)
+
     expect(isRecord(email) && [String(email.text).length, email.text_is_cut]).toStrictEqual([
       MAX_TEXT,
       true,
@@ -142,6 +148,7 @@ describe('the Jev judge', () => {
 
   it('takes another model from JEV_MODEL, and names it in its id', async () => {
     expect.hasAssertions()
+
     const { ask, judge, typesafe } = judgeWith(undefined, { model: 'jev-1.15.0' })
 
     await ask()
@@ -154,6 +161,7 @@ describe('the Jev judge', () => {
 
   it('answers with the three readings', async () => {
     expect.hasAssertions()
+
     const { ask } = judgeWith(() =>
       fakeTypeSafes.jevAnswer({ asks: 0.94, automated: 0.03, score: 2.2, confidence: 0.71 }),
     )
@@ -185,6 +193,7 @@ describe('the Jev judge', () => {
     ['no JSON', () => new Response('<html>')],
   ])('takes an answer with %s as none', async (_, answer) => {
     expect.hasAssertions()
+
     const { ask } = judgeWith(answer)
 
     await expect(ask()).rejects.toThrow(UNEXPECTED)
@@ -192,6 +201,7 @@ describe('the Jev judge', () => {
 
   it('logs a refused key once, and gives no answer', async () => {
     expect.hasAssertions()
+
     const { ask, logger, typesafe } = judgeWith(() =>
       fakeTypeSafes.refusal(httpStatus.unauthorized),
     )
@@ -209,6 +219,7 @@ describe('the Jev judge', () => {
 
   it('logs a request TypeSafe could not process by its structure, never with the mail it echoes', async () => {
     expect.hasAssertions()
+
     const mail = 'Hi Mara, the secret numbers are attached.'
     const detail = {
       detail: [
@@ -229,6 +240,7 @@ describe('the Jev judge', () => {
 
   it('cuts a long message TypeSafe gave in a refusal', async () => {
     expect.hasAssertions()
+
     const said = 'x'.repeat(MAX_LOGGED + 1)
     const { ask, logger } = judgeWith(() =>
       fakeTypeSafes.refusal(UNPROCESSABLE, { error: { code: 'invalid', message: said } }),
@@ -247,6 +259,7 @@ describe('the Jev judge', () => {
     ['overloaded', OVERLOADED, 'InternalServerError'],
   ])('tries twice more when %s, then gives no answer', async (_, status, name) => {
     expect.hasAssertions()
+
     const { ask, logger, typesafe } = judgeWith(() => fakeTypeSafes.refusal(status))
 
     await expect(ask()).rejects.toMatchObject({ name })
@@ -257,6 +270,7 @@ describe('the Jev judge', () => {
 
   it('answers after a rate limit once TypeSafe lets it', async () => {
     expect.hasAssertions()
+
     const answers = [fakeTypeSafes.refusal(httpStatus.tooManyRequests)]
     const { ask } = judgeWith(() => answers.shift() ?? fakeTypeSafes.jevAnswer())
 
@@ -265,6 +279,7 @@ describe('the Jev judge', () => {
 
   it('gives no answer when TypeSafe does not answer in time, or the step aborts', async () => {
     expect.hasAssertions()
+
     const timingOut = judgeWith(fakeTypeSafes.never, { timeoutMs: SHORT_TIMEOUT_MS })
     const aborted = judgeWith(fakeTypeSafes.never)
     const step = new AbortController()

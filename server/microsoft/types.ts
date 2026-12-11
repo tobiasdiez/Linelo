@@ -1,59 +1,69 @@
-/** The Microsoft Graph client shared by the mail and calendar adapters (`graph-client.ts`). */
+/** The Microsoft Graph client of the mail and calendar adapters (`graph-client.ts`): the Graph SDK (`@microsoft/msgraph-sdk`), collections read up to a count, and JSON batches. */
 
-/** One request of a JSON batch; its `id` names the response. */
-export interface BatchRequest {
-  id: string
-  method: 'GET' | 'POST' | 'PATCH' | 'DELETE'
-  url: string
-  headers: Record<string, string>
-  body?: unknown
-}
+import type {
+  ModelSerializerFunction,
+  Parsable,
+  ParsableFactory,
+  RequestInformation,
+} from '@microsoft/kiota-abstractions'
+import type { UsersServiceClient } from '@microsoft/msgraph-sdk-users'
 
-export interface BatchResponse {
-  id: string
-  status: number
-  body: unknown
-}
+/*
+ * The SDK's models the adapters read, named here once: every property optional, as Graph
+ * only sends what `$select` asked for.
+ */
+export type {
+  Attachment as SdkAttachment,
+  Calendar as SdkCalendar,
+  DateTimeTimeZone as SdkDateTimeTimeZone,
+  Event as SdkEvent,
+  EventCollectionResponse as SdkEventCollectionResponse,
+  MailFolder as SdkMailFolder,
+  Message as SdkMessage,
+  MessageCollectionResponse as SdkMessageCollectionResponse,
+  PatternedRecurrence as SdkPatternedRecurrence,
+  Recipient as SdkRecipient,
+} from '@microsoft/msgraph-sdk/models/index.js'
+/** Graph's JSON error, as the SDK reads a refusal. */
+export type { ODataError as SdkODataError } from '@microsoft/msgraph-sdk/models/oDataErrors/index.js'
+
+/** The SDK's fluent client (`api.me.messages…`). */
+export type SdkApi = UsersServiceClient
+/** A model of the SDK, such as a `Message`. */
+export type SdkModel = Parsable
+/** How the SDK reads a model from JSON (`createMessageFromDiscriminatorValue` and the like). */
+export type SdkFactory<Read extends SdkModel> = ParsableFactory<Read>
+/** How the SDK writes a model as JSON (`serializeMessage` and the like). */
+export type SdkSerializer<Written extends SdkModel> = ModelSerializerFunction<Written>
+/** A call as the SDK describes it before sending, for a batch (`….toGetRequestInformation(…)`). */
+export type SdkRequest = RequestInformation
 
 /**
- * Graph's answer: the status; the parsed body of a success (`undefined` when it has
- * none, as a 204) or of a refusal (Graph's error); and Graph's id of the request, for its support.
+ * What Graph said when it refused: the status (`undefined` when no answer came that the SDK
+ * could read), its error code and message, as far as given, and its id of the request, for
+ * its support.
  */
-export interface GraphAnswer {
-  status: number
-  body: unknown
-  requestId: string | undefined
-}
-
-/** What Graph said when it refused: its error code and message, as far as given, and its id of the request. */
 export interface GraphRefusal {
+  status: number | undefined
   code: string | undefined
   message: string | undefined
   requestId: string | undefined
 }
 
-export interface GraphRequestInit {
-  method?: string
-  headers?: Record<string, string>
-  body?: unknown
-  /** What `request` and `list` throw for a status other than a success; `unavailable` unless given. */
-  failure?: (status: number, refusal: GraphRefusal) => Error
-  /**
-   * The request sends mail: no answer (or none in time) means the mail may be out
-   * (`uncertain`, not `unavailable`), and the body of a success is not read.
-   */
-  sendsMail?: boolean
+/** A page of a collection, as the SDK reads one. */
+export interface GraphPage<Item extends SdkModel> extends SdkModel {
+  value?: Item[] | null
+  odataNextLink?: string | null
 }
 
 /**
- * How to read a collection: what to call it in errors, the headers, how to parse a page,
- * and how many pages to read at most (5 unless given).
+ * How to read a collection: the SDK's model of its pages (to read the next ones), the
+ * headers of every page, and how to parse an entry (`undefined`: skipped).
  */
-export interface GraphCollection<Entry> {
-  what: string
-  headers?: Record<string, string>
-  parse: (body: unknown) => Entry[]
-  maxPages?: number
+export interface GraphCollection<Item extends SdkModel, Entry> {
+  page: SdkFactory<GraphPage<Item>>
+  headers?: Record<string, string[]>
+  parse: (item: Item) => Entry | undefined
 }
 
 /** The entries read of a collection, and whether Graph has more. */
@@ -62,59 +72,40 @@ export interface Collected<Entry> {
   more: boolean
 }
 
-/** One of several collections read at once: where it starts, and how many entries to read. */
-export interface Reading {
-  path: string
-  limit: number
+/** Graph's answer to one request of a batch. */
+export interface GraphAnswer {
+  /** Graph's status; `undefined` when the batch held no answer to the request. */
+  status: number | undefined
+  /**
+   * The answer's body as this model of the SDK, `undefined` without one; name the model,
+   * as the SDK's factories do not (`read<SdkMessage>(createMessageFrom…)`). For a
+   * refusal it throws what the SDK throws when a call on its own is refused.
+   */
+  read: <Item extends SdkModel>(factory: SdkFactory<Item>) => Item | undefined
 }
 
-/** Who a Graph call is for: the mailbox, and the token to call with. */
-export interface GraphCaller {
-  accountId: string
-  token: string
-}
-
-export interface GraphClient {
+/** The SDK's client for one access token, its paging up to a count, and its JSON batches. */
+export interface GraphSession {
+  api: SdkApi
   /**
-   * One call within the mailbox's queue and the timeout. A refused token throws
-   * `providerAuth.UnauthorizedError`, no answer `unavailable`; every other status is the caller's to judge.
+   * Up to `limit` entries of the collection whose first page is `page`, completed by next
+   * links when Graph answers short or an entry does not parse.
    */
-  send: (caller: GraphCaller, path: string, init?: GraphRequestInit) => Promise<GraphAnswer>
-  /** `send`, with anything but a success reported as `unavailable` (or as `failure` says). Resolves to the body. */
-  request: (caller: GraphCaller, path: string, init?: GraphRequestInit) => Promise<unknown>
-  /**
-   * Runs the requests in batches of 20, one batch at a time. Graph answers 200 even
-   * when parts fail, so each response is the caller's to check (see `assertSucceeded`).
-   */
-  batch: (
-    caller: GraphCaller,
-    requests: readonly BatchRequest[],
-  ) => Promise<Map<string, BatchResponse>>
-  /**
-   * Up to `limit` entries of the collection at `path`, completed by next links when Graph
-   * answers short or an entry does not parse. Fails `unavailable` on a page that is not a list.
-   */
-  collect: <Entry>(
-    caller: GraphCaller,
-    path: string,
-    options: { limit: number; collection: GraphCollection<Entry> },
+  collect: <Item extends SdkModel, Entry>(
+    page: GraphPage<Item> | undefined,
+    options: { limit: number; collection: GraphCollection<Item, Entry> },
   ) => Promise<Collected<Entry>>
-  /** `collect` for a collection whose first page is `body`, such as an answer inside a batch. */
-  collectFrom: <Entry>(
-    caller: GraphCaller,
-    body: unknown,
-    options: { limit: number; collection: GraphCollection<Entry> },
-  ) => Promise<Collected<Entry>>
-  /** `collect` for several collections at once: their first pages in batches, the rest by next links. */
-  collectEach: <Entry, Read extends Reading>(
-    caller: GraphCaller,
-    readings: readonly Read[],
-    collection: GraphCollection<Entry>,
-  ) => Promise<(Read & Collected<Entry>)[]>
-  /** The entries of a collection, following `@odata.nextLink` for at most `maxPages` pages. */
-  list: (
-    caller: GraphCaller,
-    path: string,
-    options?: Pick<GraphRequestInit, 'headers' | 'failure'> & { maxPages?: number },
-  ) => Promise<unknown[]>
+  /**
+   * Graph's answers to these requests, in their order, sent as JSON batches. A refused
+   * token in any answer throws, so it is refreshed.
+   */
+  batch: (requests: readonly SdkRequest[]) => Promise<GraphAnswer[]>
+  /**
+   * Several collections, the first pages (`request`) in one batch: each collected as
+   * `collect` does, and returned with its reading. A refusal of any first page throws.
+   */
+  collectEach: <Item extends SdkModel, Entry, Reading extends { request: SdkRequest }>(
+    readings: readonly Reading[],
+    options: { limit: number; collection: GraphCollection<Item, Entry> },
+  ) => Promise<(Reading & Collected<Entry>)[]>
 }

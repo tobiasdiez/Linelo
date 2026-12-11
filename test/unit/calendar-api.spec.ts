@@ -38,6 +38,7 @@ function idOf(answer: Awaited<ReturnType<typeof calendarApi.week>>): string {
 describe('calendar api', () => {
   it('answers 401 when signed out, before reading anything', async () => {
     expect.hasAssertions()
+
     const context = vi.fn<() => Promise<CalendarContext>>()
     // Broken JSON would be a 400, but only for someone signed in
     const readBody = vi.fn<() => Promise<unknown>>(async () => {
@@ -52,6 +53,7 @@ describe('calendar api', () => {
     )
 
     const signedOut = { status: 401, statusMessage: 'Not signed in' }
+
     expect(answers).toStrictEqual(Object.keys(calendarApi).map(name => [name, signedOut]))
     expect(context).not.toHaveBeenCalled()
     expect(readBody).not.toHaveBeenCalled()
@@ -59,6 +61,7 @@ describe('calendar api', () => {
 
   it('answers 400 for a body that is not JSON', async () => {
     expect.hasAssertions()
+
     const { request } = await setupApi()
 
     const answer = await calendarApi.decide({ ...request(), readBody: async () => undefined })
@@ -68,6 +71,7 @@ describe('calendar api', () => {
 
   it('answers 400 with what is wrong with the input', async () => {
     expect.hasAssertions()
+
     const { request } = await setupApi()
 
     const answers = await Promise.all([
@@ -88,6 +92,7 @@ describe('calendar api', () => {
 
   it('answers 200 with the week, the sync report and the calendars', async () => {
     expect.hasAssertions()
+
     const { request } = await setupApi()
 
     const [week, sync, calendars] = await Promise.all([
@@ -103,6 +108,7 @@ describe('calendar api', () => {
 
   it('answers 201 for a decision, 409 for a second one, and 204 for its undo', async () => {
     expect.hasAssertions()
+
     const { request, sourceId } = await setupApi()
     const body = { sourceId, eventId: 'build-night', decision: 'accept' }
 
@@ -120,6 +126,7 @@ describe('calendar api', () => {
 
   it('answers 404 for what is not the user’s or does not exist', async () => {
     expect.hasAssertions()
+
     const { request, sourceId } = await setupApi()
 
     const answers = await Promise.all([
@@ -151,6 +158,7 @@ describe('calendar api', () => {
 
   it('answers 201 for a new source and 204 for its removal', async () => {
     expect.hasAssertions()
+
     const { request, fake } = await setupApi()
     fake.addCalendar('calendar-choir')
 
@@ -166,6 +174,7 @@ describe('calendar api', () => {
 
   it('answers 403 consent without calendar access, 401 reconnect, and 503 when Graph is down', async () => {
     expect.hasAssertions()
+
     const { request, fake } = await setupApi()
 
     const consent = await calendarApi.week({
@@ -186,6 +195,7 @@ describe('calendar api', () => {
 
   it('lets other failures through as they are', async () => {
     expect.hasAssertions()
+
     const { request } = await setupApi()
 
     await expect(
