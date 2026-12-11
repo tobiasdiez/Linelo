@@ -23,12 +23,6 @@ export default defineNuxtConfig({
     tsConfig: {
       include: ['../.storybook/**/*'],
     },
-    // `modules/database.ts` reaches the schema, whose column types import shared types
-    nodeTsConfig: {
-      compilerOptions: {
-        paths: { '#shared': ['../shared'], '#shared/*': ['../shared/*'] },
-      },
-    },
     // Type-check the plain unit tests against the shared code they cover
     sharedTsConfig: {
       include: ['../test/unit/**/*'],
