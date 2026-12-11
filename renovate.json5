@@ -40,10 +40,25 @@
         '@vueuse{/,}**',
         '@tailwindcss{/,}**',
         'tailwindcss',
+        'h3',
+        'nitro',
+        'nitropack',
+        'rolldown',
+        'exsolve',
       ],
       groupName: 'nuxt',
     },
-    { matchPackageNames: ['prisma', '@prisma{/,}**'], groupName: 'prisma' },
+    {
+      matchPackageNames: [
+        'drizzle-orm',
+        'drizzle-kit',
+        'pg',
+        '@electric-sql{/,}**',
+        '@neon{/,}**',
+      ],
+      groupName: 'database',
+    },
+    { matchPackageNames: ['@microsoft{/,}**'], groupName: 'office' },
     {
       matchPackageNames: [
         '@vitest{/,}**',
@@ -51,16 +66,21 @@
         'vitest-**',
         'vite-plus',
         '@voidzero-dev{/,}**',
+        'playwright',
+        '@playwright{/,}**',
       ],
       groupName: 'vitest',
     },
     {
-      matchPackageNames: ['storybook', '@storybook{/,}**', 'storybook-**', 'chromatic'],
+      matchPackageNames: [
+        'storybook',
+        '@storybook{/,}**',
+        'storybook-**',
+        '@nuxtjs/storybook',
+        'chromatic',
+        '@chromatic-com{/,}**',
+      ],
       groupName: 'storybook',
-    },
-    {
-      matchPackageNames: ['concurrently', 'cross-env', 'npm-run-all', 'pnpm'],
-      groupName: 'tools',
     },
     {
       matchManagers: ['docker-compose', 'dockerfile'],
@@ -73,6 +93,10 @@
     {
       matchManagers: ['github-actions'],
       groupName: 'github-actions',
+    },
+    {
+      matchPackageNames: ['concurrently', 'cross-env', 'npm-run-all', 'pnpm', 'node'],
+      groupName: 'tools',
     },
   ],
   'github-actions': { enabled: true },
