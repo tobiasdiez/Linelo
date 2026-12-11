@@ -5,13 +5,14 @@ import type {
   CalendarProvider,
   DetailedEvent,
   EventContent,
-  Outcome,
   SeriesWithContent,
   SourceReader,
 } from '#server/calendar/types'
 import type { CalendarEvent } from '#shared/api/calendar'
 import type { Gone } from '#shared/utils/is-gone'
 import MailError from '#server/mail/mail-error'
+import RefusalError from '#server/calendar/refusal-error'
+import type { RefusalKind } from '#server/calendar/refusal-error'
 import calendarTime from '#shared/utils/calendar-time'
 import mailFakes from './mail-fakes'
 import testDatabase from './test-database'
@@ -319,14 +320,21 @@ async function calendarSetup() {
   }
 }
 
-/** The body of a result; a refusal fails the test with its message. */
-function bodyOf<Body>(outcome: Outcome<Body>): Body {
-  if ('refusal' in outcome) {
-    throw new Error(`Refused (${outcome.refusal}): ${outcome.message}`)
+/** What a calendar module refused, with its sentence; anything else fails the test. */
+async function refusalOf(
+  answer: Promise<unknown>,
+): Promise<{ refusal: RefusalKind; message: string }> {
+  try {
+    await answer
+  } catch (error) {
+    if (error instanceof RefusalError) {
+      return { refusal: error.kind, message: error.message }
+    }
+    throw error
   }
-  return outcome.body
+  throw new Error('Not refused')
 }
 
-const calendarFakes = { event, detailed, series, fakeProvider, setup: calendarSetup, bodyOf }
+const calendarFakes = { event, detailed, series, fakeProvider, setup: calendarSetup, refusalOf }
 
 export default calendarFakes

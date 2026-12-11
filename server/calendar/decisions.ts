@@ -1,10 +1,10 @@
-import type { CalendarContext, CopyTarget, Outcome, SourceReader } from './types'
+import type { CalendarContext, CopyTarget, SourceReader } from './types'
 import type { DecisionRequest, DecisionResponse } from '#shared/api/calendar'
 import { and, eq, isNull } from 'drizzle-orm'
 import { calendarDecisions, calendarSources } from '../db/schema'
 import MailError from '../mail/mail-error'
+import RefusalError from './refusal-error'
 import copies from './copies'
-import isRecord from '#shared/utils/is-record'
 import isUuid from '#shared/utils/is-uuid'
 import readers from './readers'
 import suggestions from './suggestions'
@@ -18,29 +18,16 @@ interface Decide {
   eventId: string
 }
 
-/** Graph's ids (and the demo's) are base64url-like: letters, digits, `-`, `_`, `=`, `+`. They end up in Graph paths. */
-const EVENT_ID = /^[\w=+-]{1,1024}$/
+function noSuchEvent(): RefusalError {
+  return new RefusalError('not-found', 'No such event')
+}
 
-const noSuchEvent = { refusal: 'not-found', message: 'No such event' } as const
-const noSuchDecision = { refusal: 'not-found', message: 'No such decision' } as const
-const decidedAlready = { refusal: 'conflict', message: 'Decided already' } as const
+function noSuchDecision(): RefusalError {
+  return new RefusalError('not-found', 'No such decision')
+}
 
-/** Reads the body of `POST /api/calendar/decisions`, or says what is wrong with it. */
-function parseRequest(value: unknown): DecisionRequest | string {
-  if (!isRecord(value)) {
-    return 'The body must be a JSON object'
-  }
-  const { sourceId, eventId, decision } = value
-  if (!isUuid(sourceId)) {
-    return 'sourceId must be the id of one of your calendar sources'
-  }
-  if (typeof eventId !== 'string' || !EVENT_ID.test(eventId)) {
-    return 'eventId must be an event id'
-  }
-  if (decision !== 'accept' && decision !== 'dismiss') {
-    return "decision must be 'accept' or 'dismiss'"
-  }
-  return { sourceId, eventId, decision }
+function decidedAlready(): RefusalError {
+  return new RefusalError('conflict', 'Decided already')
 }
 
 /** The user's active source with this id. */
@@ -152,23 +139,23 @@ async function acceptRow(
 async function accept(
   context: CalendarContext,
   { userId, source, eventId }: Decide,
-): Promise<Outcome<DecisionResponse>> {
+): Promise<DecisionResponse> {
   const { db, accounts, main, now } = context
   const reader = readers.readerFor(source, accounts)
   const target = await copies.readTarget(reader, eventId)
   if (!target) {
-    return noSuchEvent
+    throw noSuchEvent()
   }
   const verdict = await offerability(context, { reader, target })
   if (verdict === 'present') {
-    return { refusal: 'conflict', message: 'Already in your calendar' }
+    throw new RefusalError('conflict', 'Already in your calendar')
   }
   if (verdict !== 'offered') {
-    return noSuchEvent
+    throw noSuchEvent()
   }
   const row = await acceptRow(db, { userId, source, eventId })
   if (!row) {
-    return decidedAlready
+    throw decidedAlready()
   }
   const copy = await copies.createCopy(main, target, row.id).catch(async (error: unknown) => {
     if (row.created && refusedBeforeCreating(error)) {
@@ -181,7 +168,7 @@ async function accept(
   if (!(await copies.recordCopy(db, { rowId: row.id, target }, copy))) {
     // Undone (or dismissed) while the copy was being made
     await main.provider.deleteEvent(main.connection, copy.id)
-    return { refusal: 'conflict', message: 'Undone in the meantime' }
+    throw new RefusalError('conflict', 'Undone in the meantime')
   }
   if (target.kind === 'series') {
     const removing = { main, copyId: copy.id, series: target.series }
@@ -194,12 +181,9 @@ async function accept(
   }
   const event = target.kind === 'single' && copy.event
   return {
-    result: 'created',
-    body: {
-      id: row.id,
-      decision: 'accepted',
-      ...(event ? { event: { ...event, source: { name: source.name } } } : {}),
-    },
+    id: row.id,
+    decision: 'accepted',
+    ...(event ? { event: { ...event, source: { name: source.name } } } : {}),
   }
 }
 
@@ -211,7 +195,7 @@ async function accept(
 async function takeOver(
   { db, main }: CalendarContext,
   { reader, row }: { reader: SourceReader; row: DecisionRow },
-): Promise<Outcome<DecisionResponse>> {
+): Promise<DecisionResponse> {
   const target = await copies.readTarget(reader, row.sourceEventId)
   if (target) {
     const copy = await copies.createCopy(main, target, row.id)
@@ -228,9 +212,10 @@ async function takeOver(
       ),
     )
     .returning({ id: calendarDecisions.id })
-  return taken
-    ? { result: 'created', body: { id: taken.id, decision: 'dismissed' } }
-    : decidedAlready
+  if (!taken) {
+    throw decidedAlready()
+  }
+  return { id: taken.id, decision: 'dismissed' }
 }
 
 /**
@@ -240,11 +225,11 @@ async function takeOver(
 async function dismiss(
   context: CalendarContext,
   { userId, source, eventId }: Decide,
-): Promise<Outcome<DecisionResponse>> {
+): Promise<DecisionResponse> {
   const { db, accounts } = context
   const reader = readers.readerFor(source, accounts)
   if (!(await copies.lookUp(reader, eventId))) {
-    return noSuchEvent
+    throw noSuchEvent()
   }
   const [row] = await db
     .insert(calendarDecisions)
@@ -252,12 +237,13 @@ async function dismiss(
     .onConflictDoNothing()
     .returning({ id: calendarDecisions.id })
   if (row) {
-    return { result: 'created', body: { id: row.id, decision: 'dismissed' } }
+    return { id: row.id, decision: 'dismissed' }
   }
   const existing = await existingRow(db, { source, eventId })
-  return existing?.decision === 'accepted' && existing.copyEventId === null
-    ? takeOver(context, { reader, row: existing })
-    : decidedAlready
+  if (existing?.decision !== 'accepted' || existing.copyEventId !== null) {
+    throw decidedAlready()
+  }
+  return takeOver(context, { reader, row: existing })
 }
 
 /** Decides about an event of one of the user's sources. */
@@ -265,10 +251,10 @@ async function decide(
   context: CalendarContext,
   userId: string,
   { sourceId, eventId, decision }: DecisionRequest,
-): Promise<Outcome<DecisionResponse>> {
+): Promise<DecisionResponse> {
   const source = await activeSource(context.db, userId, sourceId)
   if (!source) {
-    return { refusal: 'not-found', message: 'No such calendar source' }
+    throw new RefusalError('not-found', 'No such calendar source')
   }
   const request = { userId, source, eventId }
   return decision === 'accept' ? accept(context, request) : dismiss(context, request)
@@ -278,16 +264,20 @@ async function decide(
  * Undoes a decision: deletes the copy when there is one, then the row, so the event is
  * suggested again.
  */
-async function undo({ db, main }: CalendarContext, userId: string, id: string): Promise<Outcome> {
+async function undo(
+  { db, main }: CalendarContext,
+  userId: string,
+  id: string | undefined,
+): Promise<void> {
   if (!isUuid(id)) {
-    return noSuchDecision
+    throw noSuchDecision()
   }
   const [row] = await db
     .select({ copyEventId: calendarDecisions.copyEventId })
     .from(calendarDecisions)
     .where(and(eq(calendarDecisions.id, id), eq(calendarDecisions.userId, userId)))
   if (!row) {
-    return noSuchDecision
+    throw noSuchDecision()
   }
   if (row.copyEventId) {
     await main.provider.deleteEvent(main.connection, row.copyEventId)
@@ -295,9 +285,8 @@ async function undo({ db, main }: CalendarContext, userId: string, id: string): 
   await db
     .delete(calendarDecisions)
     .where(and(eq(calendarDecisions.id, id), eq(calendarDecisions.userId, userId)))
-  return { result: 'done', body: undefined }
 }
 
-const decisions = { parseRequest, decide, undo }
+const decisions = { decide, undo }
 
 export default decisions
