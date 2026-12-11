@@ -8,7 +8,6 @@ import copies from './copies'
 import isUuid from '#shared/utils/is-uuid'
 import readers from './readers'
 import suggestions from './suggestions'
-import { z } from 'zod'
 
 type SourceRow = typeof calendarSources.$inferSelect
 type DecisionRow = typeof calendarDecisions.$inferSelect
@@ -18,9 +17,6 @@ interface Decide {
   source: SourceRow
   eventId: string
 }
-
-/** Graph's ids (and the demo's) are base64url-like: letters, digits, `-`, `_`, `=`, `+`. They end up in Graph paths. */
-const EVENT_ID = /^[\w=+-]{1,1024}$/
 
 function noSuchEvent(): RefusalError {
   return new RefusalError('not-found', 'No such event')
@@ -33,16 +29,6 @@ function noSuchDecision(): RefusalError {
 function decidedAlready(): RefusalError {
   return new RefusalError('conflict', 'Decided already')
 }
-
-/** The body of `POST /api/calendar/decisions`. */
-const decisionRequest: z.ZodType<DecisionRequest> = z.object(
-  {
-    sourceId: z.string().refine(isUuid, 'sourceId must be the id of one of your calendar sources'),
-    eventId: z.string().regex(EVENT_ID, 'eventId must be an event id'),
-    decision: z.enum(['accept', 'dismiss'], "decision must be 'accept' or 'dismiss'"),
-  },
-  'The body must be a JSON object',
-)
 
 /** The user's active source with this id. */
 async function activeSource(
@@ -301,6 +287,6 @@ async function undo(
     .where(and(eq(calendarDecisions.id, id), eq(calendarDecisions.userId, userId)))
 }
 
-const decisions = { decisionRequest, decide, undo }
+const decisions = { decide, undo }
 
 export default decisions

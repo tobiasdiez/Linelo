@@ -15,9 +15,8 @@ const NO_CONFIRMATION: ReadonlySet<unknown> = new Set([
 
 /**
  * Whether a failed reply or forward may still have gone out: the server says the
- * mailbox did not confirm it (504 with `reason: 'uncertain'`, see `server/utils/to-api-error.ts`),
- * or a proxy in front of the server gave up waiting (502, 504, 524), whatever the
- * body says. The user should check Sent Items before sending again.
+ * mailbox did not confirm it, or a proxy in front of the server gave up waiting
+ * (502, 504, 524), whatever the body says. The user should check Sent Items before sending again.
  */
 function isUncertain(error: unknown): boolean {
   const { status, reason } = reasonOf(error)

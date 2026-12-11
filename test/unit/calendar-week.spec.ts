@@ -2,6 +2,7 @@ import * as schema from '#server/db/schema'
 import { describe, expect, it, vi } from 'vite-plus/test'
 import MailError from '#server/mail/mail-error'
 import calendarFakes from './calendar-fakes'
+import calendarSchemas from '#shared/schemas/calendar'
 import week from '#server/calendar/week'
 
 const { event, series } = calendarFakes
@@ -200,7 +201,7 @@ describe('calendar week', () => {
         { from: '2026-11-16', to: '2026-11-23' },
         { from: WEEK.from },
         undefined,
-      ].map(value => week.weekRange.safeParse(value).success),
+      ].map(value => calendarSchemas.weekRange.safeParse(value).success),
     ).toStrictEqual([true, true, false, false, false, false, false])
   })
 })

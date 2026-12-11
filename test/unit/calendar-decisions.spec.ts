@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vite-plus/test'
 import type { DecisionVerb } from '#shared/api/calendar'
 import MailError from '#server/mail/mail-error'
 import calendarFakes from './calendar-fakes'
+import calendarSchemas from '#shared/schemas/calendar'
 import decisions from '#server/calendar/decisions'
 import { eq } from 'drizzle-orm'
 import schemaCheck from './schema-check'
@@ -475,7 +476,7 @@ describe('calendar decisions: requests', () => {
         { ...valid, eventId: '../me/messages' },
         { ...valid, eventId: 'with space' },
         undefined,
-      ].map(value => schemaCheck.messageOf(decisions.decisionRequest, value)),
+      ].map(value => schemaCheck.messageOf(calendarSchemas.decisionRequest, value)),
     ).toStrictEqual([
       valid,
       "decision must be 'accept' or 'dismiss'",

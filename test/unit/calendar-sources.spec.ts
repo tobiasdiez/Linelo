@@ -1,6 +1,7 @@
 import * as schema from '#server/db/schema'
 import { describe, expect, it } from 'vite-plus/test'
 import calendarFakes from './calendar-fakes'
+import calendarSchemas from '#shared/schemas/calendar'
 import { eq } from 'drizzle-orm'
 import schemaCheck from './schema-check'
 import sources from '#server/calendar/sources'
@@ -157,7 +158,7 @@ describe('calendar sources', () => {
         { kind: 'outlook', externalId: '' },
         { kind: 'ics', externalId: 'https://example.com/feed.ics' },
         undefined,
-      ].map(value => schemaCheck.messageOf(sources.sourceRequest, value)),
+      ].map(value => schemaCheck.messageOf(calendarSchemas.sourceRequest, value)),
     ).toStrictEqual([
       { kind: 'outlook', externalId: 'calendar' },
       'externalId must name one of your calendars',

@@ -1,7 +1,5 @@
-import type { InboxSyncRequest } from '#shared/api/inbox'
 import type { MailAccount } from '#shared/api/me'
 import type { Mailbox } from './types'
-import { z } from 'zod'
 
 /** The most threads one request may ask for, about five Graph batch rounds. */
 const MAX_LIMIT = 20
@@ -17,9 +15,6 @@ function parseStart(value: unknown): boolean {
   return value === '1' || value === 'true'
 }
 
-/** The body of `POST /api/inbox/sync`. */
-const syncRequest: z.ZodType<InboxSyncRequest> = z.strictObject({ start: z.boolean() })
-
 /** The user's mail accounts as the app sees them. */
 function accountsOf(mailboxes: readonly Mailbox[]): MailAccount[] {
   return mailboxes.map(({ providerId, connection }) => ({
@@ -29,6 +24,6 @@ function accountsOf(mailboxes: readonly Mailbox[]): MailAccount[] {
   }))
 }
 
-const inbox = { parseLimit, parseStart, syncRequest, accountsOf }
+const inbox = { parseLimit, parseStart, accountsOf }
 
 export default inbox

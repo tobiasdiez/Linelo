@@ -2,7 +2,6 @@ import type { CalendarContext, ProviderCalendar } from './types'
 import type {
   CalendarsResponse,
   ListedCalendar,
-  SourceKind,
   SourceRequest,
   SourceResponse,
 } from '#shared/api/calendar'
@@ -10,23 +9,8 @@ import { and, asc, eq, isNull } from 'drizzle-orm'
 import RefusalError from './refusal-error'
 import { calendarSources } from '../db/schema'
 import isUuid from '#shared/utils/is-uuid'
-import { z } from 'zod'
 
 type SourceRow = typeof calendarSources.$inferSelect
-
-/** The kinds this round reads. */
-const READABLE_KINDS = ['outlook'] as const satisfies readonly SourceKind[]
-
-const NO_CALENDAR = 'externalId must name one of your calendars'
-
-/** The body of `POST /api/calendars/sources`. */
-const sourceRequest: z.ZodType<SourceRequest> = z.object(
-  {
-    kind: z.enum(READABLE_KINDS, 'Unknown calendar kind'),
-    externalId: z.string(NO_CALENDAR).min(1, NO_CALENDAR),
-  },
-  NO_CALENDAR,
-)
 
 /** The user's sources that are not removed, oldest first. */
 function active(db: CalendarContext['db'], userId: string): Promise<SourceRow[]> {
@@ -173,6 +157,6 @@ async function remove(
   }
 }
 
-const sources = { sourceRequest, active, listAvailable, add, remove }
+const sources = { active, listAvailable, add, remove }
 
 export default sources

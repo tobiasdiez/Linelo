@@ -13,30 +13,6 @@ import readers from './readers'
 import sources from './sources'
 import suggestions from './suggestions'
 import uniqueById from '#shared/utils/unique-by-id'
-import { z } from 'zod'
-
-/** A week, with room for the hour a DST change adds. */
-const MAX_RANGE_DAYS = 8
-const INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/
-
-const RANGE_PROBLEM = 'from and to must be ISO instants, from before to, at most 8 days apart'
-
-function isInstant(value: string): boolean {
-  return INSTANT.test(value) && !Number.isNaN(Date.parse(value))
-}
-
-function isWeekLong({ from, to }: TimeRange): boolean {
-  const length = Date.parse(to) - Date.parse(from)
-  return length > 0 && length <= MAX_RANGE_DAYS * calendarTime.MILLISECONDS_PER_DAY
-}
-
-/** `?from=&to=`: two instants, `to` after `from`, at most 8 days apart. */
-const weekRange: z.ZodType<TimeRange> = z
-  .object({
-    from: z.string(RANGE_PROBLEM).refine(isInstant, RANGE_PROBLEM),
-    to: z.string(RANGE_PROBLEM).refine(isInstant, RANGE_PROBLEM),
-  })
-  .refine(isWeekLong, RANGE_PROBLEM)
 
 function iso(time: number): string {
   return new Date(time).toISOString()
@@ -162,6 +138,6 @@ async function load(
   }
 }
 
-const week = { weekRange, load, readRanges }
+const week = { load, readRanges }
 
 export default week

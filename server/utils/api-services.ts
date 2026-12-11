@@ -11,9 +11,8 @@ export interface ApiUser {
 }
 
 /**
- * What the routes reach the rest of the server through: `server/utils/services.ts` wires
- * it from the environment, `server/middleware/services.ts` puts it on every request, and
- * tests put fakes there instead.
+ * What the routes reach the rest of the server through: wired from the environment and
+ * put on every request by a middleware; tests put fakes there instead.
  */
 export interface ApiServices {
   /** The signed-in user of the request with these headers; `undefined` when signed out. */
@@ -22,7 +21,7 @@ export interface ApiServices {
   mailboxesOf: (userId: string) => Promise<Mailbox[]>
   /** The user's calendar context; throws `consent` when no account has a calendar. */
   calendarOf: (userId: string) => Promise<CalendarContext>
-  /** The ranking of the inbox (`server/utils/ranking.ts`). */
+  /** The ranking of the inbox. */
   ranking: typeof ranking
 }
 
@@ -32,11 +31,11 @@ declare module 'h3' {
   }
 }
 
-/** The services of the request (`ApiServices`). */
+/** The services of the request. */
 function useServices(event: H3Event): ApiServices {
   const { services } = event.context
   if (!services) {
-    throw new Error('The request has no services (server/middleware/services.ts)')
+    throw new Error('The request has no services')
   }
   return services
 }

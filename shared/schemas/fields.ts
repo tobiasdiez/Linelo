@@ -1,6 +1,6 @@
 import type { Participant } from '../api/inbox'
-import emailAddress from './email-address'
-import participants from './participants'
+import emailAddress from '../utils/email-address'
+import participants from '../utils/participants'
 import { z } from 'zod'
 
 /** More than any thread shows at once; keeps a single request bounded. */
@@ -28,7 +28,7 @@ const participant: z.ZodType<Participant> = z.strictObject({
   email: z.string().refine(emailAddress.isPlausible, 'Not an email address'),
 })
 
-/** The pieces the request schemas of the API are built from (`readValidatedBody` takes their `parse`). */
-const schemas = { nonEmptyString, text, messageIds, participant }
+/** The pieces the request schemas of the API are built from. */
+const fields = { nonEmptyString, text, messageIds, participant }
 
-export default schemas
+export default fields
