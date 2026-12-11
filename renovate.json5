@@ -49,13 +49,7 @@
       groupName: 'nuxt',
     },
     {
-      matchPackageNames: [
-        'drizzle-orm',
-        'drizzle-kit',
-        'pg',
-        '@electric-sql{/,}**',
-        '@neon{/,}**',
-      ],
+      matchPackageNames: ['drizzle-orm', 'drizzle-kit', 'pg', '@electric-sql{/,}**', '@neon{/,}**'],
       groupName: 'database',
     },
     { matchPackageNames: ['@microsoft{/,}**'], groupName: 'office' },
