@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { InboxThreadMessageRow, UCard, UCollapsible } from '#components'
+import { InboxMessageView, InboxThreadMessageRow, UCard, UCollapsible } from '#components'
 import inboxBuilders from '~/data/inbox-builders'
 
 const fromLena = inboxBuilders.storyMessage('thread-vendor-review', 0)

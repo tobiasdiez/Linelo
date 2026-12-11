@@ -162,7 +162,7 @@ export default defineConfig({
         },
       },
       {
-        // Storybook compiles stories without Nuxt's auto-imports, so their scripts import utilities
+        // Storybook compiles stories without Nuxt's auto-imports and component registration, so they import utilities and components
         files: ['app/**/*.stories.vue'],
         rules: {
           'eslint/no-restricted-imports': ['error', { patterns: [noServerInApp, noVueFiles] }],
