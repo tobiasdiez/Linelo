@@ -5,8 +5,10 @@ const migrationsFolder = 'server/db/migrations'
 
 /**
  * Development only: applies new migrations whenever the dev server starts, so a
- * migration generated with `pnpm db:generate` is live after the restart. Production
- * databases are migrated at build or deploy time instead (see `modules/database.ts`).
+ * migration generated with `pnpm db:generate` is live after the restart. It runs in
+ * the server process because the embedded PGlite database can only be opened by one
+ * process at a time. Production databases are migrated by `pnpm db:migrate` in the
+ * deploy step instead.
  */
 export default defineNitroPlugin(() => {
   if (!import.meta.dev) {

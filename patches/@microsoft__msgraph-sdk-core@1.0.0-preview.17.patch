@@ -1,0 +1,88 @@
+diff --git a/dist/content/BatchRequestStep.js b/dist/content/BatchRequestStep.js
+index cdeae05383bfb70a0b7a8c7acf9324955441831c..a2a391397beee9600a61aeee0b3edabfcb6fbf64 100644
+--- a/dist/content/BatchRequestStep.js
++++ b/dist/content/BatchRequestStep.js
+@@ -29,20 +29,23 @@ export const serializeBatchRequestBody = (writer, batchRequestBody = {}) => {
+  * @param batchRequestData
+  */
+ export const serializeBatchItem = (writer, batchRequestData = {}) => {
+-    var _a;
+     if (batchRequestData) {
+         writer.writeStringValue("id", batchRequestData.id);
+         writer.writeStringValue("method", batchRequestData.method);
+         writer.writeStringValue("url", batchRequestData.url);
+-        writer.writeObjectValue("headers", batchRequestData.headers);
++        // Patched: headers as one string each (they were written as `{}`), the content type found in any case
++        const headers = Object.fromEntries(Object.entries(batchRequestData.headers ?? {}).map(([name, value]) => [name, Array.isArray(value) ? value.join(", ") : value]));
++        if (Object.keys(headers).length > 0) {
++            writer.writeAdditionalData({ headers });
++        }
+         // get contentType from headers
+         // N:B watch out for text encoding as it might not be utf-8
+         const body = batchRequestData.body;
+         if (body) {
+-            const contentType = (_a = batchRequestData.headers) === null || _a === void 0 ? void 0 : _a["Content-Type"];
+-            if (contentType === "application/json") {
+-                // convert body to json
+-                writer.writeObjectValue("body", JSON.parse(new TextDecoder().decode(body)));
++            const contentType = Object.entries(headers).find(([name]) => name.toLowerCase() === "content-type")?.[1];
++            if (contentType?.split(";")[0].trim() === "application/json") {
++                // convert body to json (patched: it was written as `{}`)
++                writer.writeAdditionalData({ body: JSON.parse(new TextDecoder().decode(body)) });
+             }
+             else {
+                 writer.writeByteArrayValue("body", body);
+@@ -76,6 +79,23 @@ export const deserializeIntoBatchResponseContent = (batchResponseBody = {}) => {
+ export const createBatchResponseFromDiscriminatorValue = (_parseNode) => {
+     return deserializeIntoBatchResponse;
+ };
++/**
++ * Patched: an untyped node as plain JSON values.
++ * @param node
++ */
++const plainJson = (node) => {
++    if (node === undefined) {
++        return undefined;
++    }
++    const value = node.getValue();
++    if (Array.isArray(value)) {
++        return value.map(plainJson);
++    }
++    if (value !== null && typeof value === "object") {
++        return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, plainJson(item)]));
++    }
++    return value;
++};
+ /**
+  * Deserializes the batch item
+  * @param batchResponse
+@@ -85,11 +105,14 @@ export const deserializeIntoBatchResponse = (batchResponse = {}) => {
+         id: n => {
+             batchResponse.id = n.getStringValue();
+         },
++        // Patched: headers as plain strings (they were untyped nodes)
+         headers: n => {
+-            batchResponse.headers = n.getObjectValue(createUntypedNodeFromDiscriminatorValue);
++            batchResponse.headers = plainJson(n.getObjectValue(createUntypedNodeFromDiscriminatorValue));
+         },
++        // Patched: a JSON body as its JSON (it was read as base64, so lost); a base64 one as its bytes
+         body: n => {
+-            batchResponse.body = n.getByteArrayValue();
++            const body = plainJson(n.getObjectValue(createUntypedNodeFromDiscriminatorValue));
++            batchResponse.body = typeof body === "string" ? n.getByteArrayValue() : body === undefined ? undefined : new TextEncoder().encode(JSON.stringify(body)).buffer;
+         },
+         status: n => {
+             batchResponse.status = n.getNumberValue();
+@@ -113,10 +136,8 @@ export const convertRequestInformationToBatchItem = (requestAdapter, requestInfo
+         uriString = uriString.replace(replacementKey, defaultUrlReplacementPairs[replacementKey]);
+     });
+     const body = requestInformation.content;
+-    let headers;
+-    if (headers !== undefined) {
+-        headers = Object.fromEntries(requestInformation.headers.entries());
+-    }
++    // Patched: the request's headers (the check read the variable just declared, so none came), several values joined
++    const headers = Object.fromEntries(Array.from(requestInformation.headers.entries(), ([name, values]) => [name, Array.from(values).join(", ")]));
+     const url = uriString.replace(requestAdapter.baseUrl, "");
+     const method = (_a = requestInformation.httpMethod) === null || _a === void 0 ? void 0 : _a.toString();
+     return {

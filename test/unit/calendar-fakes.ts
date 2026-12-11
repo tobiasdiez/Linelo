@@ -5,7 +5,6 @@ import type {
   CalendarProvider,
   DetailedEvent,
   EventContent,
-  Outcome,
   SeriesWithContent,
   SourceReader,
 } from '#server/calendar/types'
@@ -319,14 +318,6 @@ async function calendarSetup() {
   }
 }
 
-/** The body of a result; a refusal fails the test with its message. */
-function bodyOf<Body>(outcome: Outcome<Body>): Body {
-  if ('refusal' in outcome) {
-    throw new Error(`Refused (${outcome.refusal}): ${outcome.message}`)
-  }
-  return outcome.body
-}
-
-const calendarFakes = { event, detailed, series, fakeProvider, setup: calendarSetup, bodyOf }
+const calendarFakes = { event, detailed, series, fakeProvider, setup: calendarSetup }
 
 export default calendarFakes
