@@ -8,9 +8,9 @@ import decisions from '#server/calendar/decisions'
 import { eq } from 'drizzle-orm'
 import schemaCheck from './schema-check'
 
-const { event, series, refusalOf } = calendarFakes
+const { event, series } = calendarFakes
 const NOW = new Date('2026-11-17T12:00:00Z')
-const decidedAlready = { refusal: 'conflict', message: 'Decided already' }
+const decidedAlready = { kind: 'conflict', message: 'Decided already' }
 
 async function setupWithSource() {
   const setup = await calendarFakes.setup()
@@ -91,25 +91,18 @@ describe('calendar decisions: accept', () => {
     const setup = await setupWithSource()
     setup.robotics.events.push(event({ id: 'build-night' }))
 
-    // The decision, or the refusal
-    function settled(answer: ReturnType<typeof setup.decide>) {
-      return answer.then(
-        body => ({ body }),
-        async (error: unknown) => refusalOf(Promise.reject(error)),
-      )
-    }
-
-    const outcomes = await Promise.all([
-      settled(setup.decide('build-night')),
-      settled(setup.decide('build-night')),
+    const outcomes = await Promise.allSettled([
+      setup.decide('build-night'),
+      setup.decide('build-night'),
     ])
 
     const stored = await rows(setup)
     const transactions = setup.fake.provider.createEvent.mock.calls.map(call => call[2])
     // The second one either joins the first (same row, same transaction) or finds it done
     const answers = outcomes.map(outcome =>
-      'body' in outcome && outcome.body.id === stored[0]?.id ? 'the row' : outcome,
+      outcome.status === 'fulfilled' && outcome.value.id === stored[0]?.id ? 'the row' : outcome,
     )
+    const others = answers.filter(answer => answer !== 'the row')
 
     expect({
       rows: stored.length,
@@ -124,11 +117,7 @@ describe('calendar decisions: accept', () => {
       transactions: [stored[0]?.id],
       answers: expect.arrayContaining(['the row']),
     })
-    expect(
-      answers.filter(
-        answer => answer !== 'the row' && JSON.stringify(answer) !== JSON.stringify(decidedAlready),
-      ),
-    ).toStrictEqual([])
+    expect(others).toMatchObject(others.map(() => ({ status: 'rejected', reason: decidedAlready })))
   })
 
   it('refuses a decision after one was made', async () => {
@@ -138,14 +127,14 @@ describe('calendar decisions: accept', () => {
     setup.robotics.events.push(event({ id: 'build-night' }))
     await setup.decide('build-night')
 
-    const outcomes = await Promise.all([
-      refusalOf(setup.decide('build-night')),
-      refusalOf(setup.decide('build-night', 'dismiss')),
+    const outcomes = await Promise.allSettled([
+      setup.decide('build-night'),
+      setup.decide('build-night', 'dismiss'),
     ])
 
-    expect(outcomes).toStrictEqual([
-      { refusal: 'conflict', message: 'Decided already' },
-      { refusal: 'conflict', message: 'Decided already' },
+    expect(outcomes).toMatchObject([
+      { status: 'rejected', reason: decidedAlready },
+      { status: 'rejected', reason: decidedAlready },
     ])
     expect(setup.fake.copies.size).toBe(1)
     await expect(rows(setup)).resolves.toHaveLength(1)
@@ -211,18 +200,21 @@ describe('calendar decisions: accept', () => {
       event({ id: 'occurrence', seriesMasterId: 'club' }),
     )
 
-    const outcomes = await Promise.all(
-      ['gone', 'cancelled', 'private', 'over', 'occurrence'].map(eventId =>
-        refusalOf(setup.decide(eventId)),
-      ),
+    const outcomes = await Promise.allSettled(
+      ['gone', 'cancelled', 'private', 'over', 'occurrence'].map(eventId => setup.decide(eventId)),
     )
 
-    expect(outcomes.map(outcome => outcome.message)).toStrictEqual([
-      'No such event',
-      'No such event',
-      'No such event',
-      'No such event',
-      'No such event',
+    const noSuchEvent = {
+      status: 'rejected',
+      reason: { kind: 'not-found', message: 'No such event' },
+    }
+
+    expect(outcomes).toMatchObject([
+      noSuchEvent,
+      noSuchEvent,
+      noSuchEvent,
+      noSuchEvent,
+      noSuchEvent,
     ])
     expect(setup.fake.provider.createEvent).not.toHaveBeenCalled()
     await expect(rows(setup)).resolves.toStrictEqual([])
@@ -235,8 +227,8 @@ describe('calendar decisions: accept', () => {
     setup.robotics.events.push(event({ id: 'all-hands', iCalUId: 'all-hands-ical' }))
     setup.fake.main.push(event({ id: 'mine', iCalUId: 'all-hands-ical' }))
 
-    await expect(refusalOf(setup.decide('all-hands'))).resolves.toStrictEqual({
-      refusal: 'conflict',
+    await expect(setup.decide('all-hands')).rejects.toMatchObject({
+      kind: 'conflict',
       message: 'Already in your calendar',
     })
     expect(setup.fake.provider.createEvent).not.toHaveBeenCalled()
@@ -289,7 +281,7 @@ describe('calendar decisions: accept', () => {
     )
     setup.fake.main.push(event({ id: 'mine', iCalUId: 'club-1-ical' }))
 
-    await expect(refusalOf(setup.decide('club'))).resolves.toMatchObject({ refusal: 'conflict' })
+    await expect(setup.decide('club')).rejects.toMatchObject({ kind: 'conflict' })
   })
 
   it('deletes a copy made after its decision was undone', async () => {
@@ -302,8 +294,8 @@ describe('calendar decisions: accept', () => {
       return { id: 'late-copy', version: 'v1' }
     })
 
-    await expect(refusalOf(setup.decide('build-night'))).resolves.toStrictEqual({
-      refusal: 'conflict',
+    await expect(setup.decide('build-night')).rejects.toMatchObject({
+      kind: 'conflict',
       message: 'Undone in the meantime',
     })
     expect(setup.fake.provider.deleteEvent).toHaveBeenCalledExactlyOnceWith(
@@ -337,14 +329,14 @@ describe('calendar decisions: dismiss and undo', () => {
     const setup = await setupWithSource()
     setup.robotics.events.push(event({ id: 'club-1', seriesMasterId: 'club' }))
 
-    const outcomes = await Promise.all([
-      refusalOf(setup.decide('unknown', 'dismiss')),
-      refusalOf(setup.decide('club-1', 'dismiss')),
+    const outcomes = await Promise.allSettled([
+      setup.decide('unknown', 'dismiss'),
+      setup.decide('club-1', 'dismiss'),
     ])
 
-    expect(outcomes).toStrictEqual([
-      { refusal: 'not-found', message: 'No such event' },
-      { refusal: 'not-found', message: 'No such event' },
+    expect(outcomes).toMatchObject([
+      { status: 'rejected', reason: { kind: 'not-found', message: 'No such event' } },
+      { status: 'rejected', reason: { kind: 'not-found', message: 'No such event' } },
     ])
     await expect(rows(setup)).resolves.toStrictEqual([])
   })
@@ -434,22 +426,20 @@ describe('calendar decisions: dismiss and undo', () => {
 
     const context = setup.dependencies(NOW)
 
-    const outcomes = await Promise.all([
-      refusalOf(decisions.undo(context, setup.userId, othersDecision?.id)),
-      refusalOf(decisions.undo(context, setup.userId, 'not-a-uuid')),
-      refusalOf(
-        decisions.decide(context, setup.userId, {
-          sourceId: othersSource,
-          eventId: 'event',
-          decision: 'dismiss',
-        }),
-      ),
+    const outcomes = await Promise.allSettled([
+      decisions.undo(context, setup.userId, othersDecision?.id),
+      decisions.undo(context, setup.userId, 'not-a-uuid'),
+      decisions.decide(context, setup.userId, {
+        sourceId: othersSource,
+        eventId: 'event',
+        decision: 'dismiss',
+      }),
     ])
 
-    expect(outcomes).toStrictEqual([
-      { refusal: 'not-found', message: 'No such decision' },
-      { refusal: 'not-found', message: 'No such decision' },
-      { refusal: 'not-found', message: 'No such calendar source' },
+    expect(outcomes).toMatchObject([
+      { status: 'rejected', reason: { kind: 'not-found', message: 'No such decision' } },
+      { status: 'rejected', reason: { kind: 'not-found', message: 'No such decision' } },
+      { status: 'rejected', reason: { kind: 'not-found', message: 'No such calendar source' } },
     ])
     expect(setup.fake.provider.deleteEvent).not.toHaveBeenCalled()
     await expect(rows(setup)).resolves.toHaveLength(1)
@@ -486,8 +476,8 @@ describe('calendar decisions: requests', () => {
       'eventId must be an event id',
       'The body must be a JSON object',
     ])
-    await expect(refusalOf(setup.decide('event', 'dismiss'))).resolves.toStrictEqual({
-      refusal: 'not-found',
+    await expect(setup.decide('event', 'dismiss')).rejects.toMatchObject({
+      kind: 'not-found',
       message: 'No such calendar source',
     })
   })
