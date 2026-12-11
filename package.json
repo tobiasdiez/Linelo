@@ -50,7 +50,7 @@
     "@nuxt/devtools-kit": "4.3.0",
     "@nuxt/eslint-plugin": "1.17.0",
     "@nuxt/test-utils": "4.4.0",
-    "@nuxtjs/storybook": "10.0.4",
+    "@nuxtjs/storybook": "11.0.0",
     "@playwright/test": "1.65.2",
     "@types/node": "26.6.11",
     "@types/pg": "8.23.1",
