@@ -1,17 +1,18 @@
-import type { InboxResponse } from '#shared/api/inbox'
+import { defineEventHandler, getQuery } from 'h3'
 import inbox from '../mail/inbox'
-import mail from '../utils/mail'
-import ranking from '../utils/ranking'
 import requireUser from '../utils/require-user'
+import toApiError from '../utils/to-api-error'
+import useServices from '../utils/api-services'
 
 /** The signed-in user's queue, from the index of unread mail; `start` on the first request of a session. */
-export default defineEventHandler(async (event): Promise<InboxResponse> => {
-  const user = await requireUser(event.headers)
+export default defineEventHandler(async event => {
+  const user = await requireUser(event)
   const query = getQuery(event)
   const request = { limit: inbox.parseLimit(query.limit), start: inbox.parseStart(query.start) }
+  const { mailboxesOf, ranking } = useServices(event)
   try {
-    return await ranking.loadQueue(await mail.mailboxesOf(user.id), request)
+    return await ranking.loadQueue(await mailboxesOf(user.id), request)
   } catch (error) {
-    throw mail.toHttpError(error)
+    throw toApiError(error)
   }
 })

@@ -1,7 +1,7 @@
 import isRecord from '#shared/utils/is-record'
 
 /**
- * The `reason` a failed API call carries (`server/mail/http-error.ts`), with its status:
+ * The `reason` a failed API call carries, with its status:
  * `data` is the response body, and h3 puts the error's own data under `data` again.
  */
 function reasonOf(error: unknown): { status: unknown; reason: unknown } {

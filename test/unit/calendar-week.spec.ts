@@ -2,9 +2,10 @@ import * as schema from '#server/db/schema'
 import { describe, expect, it, vi } from 'vite-plus/test'
 import MailError from '#server/mail/mail-error'
 import calendarFakes from './calendar-fakes'
+import calendarSchemas from '#shared/schemas/calendar'
 import week from '#server/calendar/week'
 
-const { event, series, bodyOf } = calendarFakes
+const { event, series } = calendarFakes
 const NOW = new Date('2026-11-17T12:00:00Z')
 const WEEK = { from: '2026-11-15T23:00:00Z', to: '2026-11-22T23:00:00Z' }
 
@@ -43,7 +44,7 @@ describe('calendar week', () => {
       .calendar('calendar-robotics')
       .series.set('talks', series({ id: 'talks', summary: 'Every 2 weeks on Thursday' }))
 
-    const answer = bodyOf(await week.load(setup.dependencies(NOW), setup.userId, WEEK))
+    const answer = await week.load(setup.dependencies(NOW), setup.userId, WEEK)
 
     expect(answer.events.map(entry => entry.title)).toStrictEqual(['Weekly sync'])
     expect(
@@ -108,7 +109,7 @@ describe('calendar week', () => {
         event({ id: 'concert', start: '2026-12-08T18:00:00Z', end: '2026-12-08T20:00:00Z' }),
       )
 
-    const answer = bodyOf(await week.load(setup.dependencies(NOW), setup.userId, WEEK))
+    const answer = await week.load(setup.dependencies(NOW), setup.userId, WEEK)
 
     expect(answer).toMatchObject({ suggestions: [], moreLater: true })
   })
@@ -120,7 +121,7 @@ describe('calendar week', () => {
     setup.fake.calendar('calendar-choir').failure = new MailError('consent', 'Sharing stopped')
     setup.fake.calendar('calendar-robotics').events.push(event({ id: 'build-night' }))
 
-    const answer = bodyOf(await week.load(setup.dependencies(NOW), setup.userId, WEEK))
+    const answer = await week.load(setup.dependencies(NOW), setup.userId, WEEK)
 
     expect(answer.unreachable).toStrictEqual(['Choir'])
     expect(answer.suggestions.map(entry => entry.eventId)).toStrictEqual(['build-night'])
@@ -170,7 +171,7 @@ describe('calendar week', () => {
     ])
     setup.fake.calendar('calendar-robotics').events.push(event({ id: 'build-night' }))
 
-    const answer = bodyOf(await week.load(setup.dependencies(NOW), setup.userId, WEEK))
+    const answer = await week.load(setup.dependencies(NOW), setup.userId, WEEK)
 
     expect(answer.events.map(entry => [entry.id, entry.source?.name])).toStrictEqual([
       ['copy-single', 'Robotics Club'],
@@ -185,11 +186,8 @@ describe('calendar week', () => {
     const setup = await calendarFakes.setup()
 
     await expect(week.load(setup.dependencies(NOW), setup.userId, WEEK)).resolves.toMatchObject({
-      result: 'ok',
-      body: {
-        sourceCount: 0,
-        suggestions: [],
-      },
+      sourceCount: 0,
+      suggestions: [],
     })
   })
 
@@ -203,7 +201,7 @@ describe('calendar week', () => {
         { from: '2026-11-16', to: '2026-11-23' },
         { from: WEEK.from },
         undefined,
-      ].map(value => typeof week.parseRange(value) !== 'string'),
+      ].map(value => calendarSchemas.weekRange.safeParse(value).success),
     ).toStrictEqual([true, true, false, false, false, false, false])
   })
 })

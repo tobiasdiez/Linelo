@@ -1,13 +1,24 @@
-import defineMailAction from '../../utils/define-mail-action'
+import { defineEventHandler, readValidatedBody, sendNoContent } from 'h3'
+import inboxSchemas from '#shared/schemas/inbox'
 import outgoing from '../../mail/outgoing'
-import ranking from '../../utils/ranking'
+import requireUser from '../../utils/require-user'
+import toApiError from '../../utils/to-api-error'
+import useServices from '../../utils/api-services'
 
 /** Forwards a message from one of the signed-in user's mailboxes, then marks the thread as read and resolves it in the index. */
-export default defineMailAction(
-  outgoing.validateForward,
-  ranking.recording(outgoing.forward, ({ accountId, markAsRead }) => ({
+export default defineEventHandler(async (event): Promise<undefined> => {
+  const user = await requireUser(event)
+  const request = await readValidatedBody(event, body => inboxSchemas.forwardRequest.parse(body))
+  const { mailboxesOf, ranking } = useServices(event)
+  const forward = ranking.recording(outgoing.forward, ({ accountId, markAsRead }) => ({
     accountId,
     messageIds: markAsRead,
     resolved: true,
-  })),
-)
+  }))
+  try {
+    await forward(await mailboxesOf(user.id), request)
+    sendNoContent(event)
+  } catch (error) {
+    throw toApiError(error)
+  }
+})

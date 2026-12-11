@@ -1,47 +1,6 @@
 import type { ForwardRequest, ReplyRequest } from '#shared/api/inbox'
 import type { Mailbox } from './types'
-import type { Validated } from '#shared/utils/guards'
-import guards from '#shared/utils/guards'
 import mailboxLookup from './mailbox-lookup'
-
-/** Far more than anyone types into the composer; keeps a single request bounded. */
-const MAX_TEXT_LENGTH = 100_000
-/** Exchange Online's own limit of recipients per message. */
-const MAX_RECIPIENTS = 500
-
-/** The fields of every request that acts on a message (`MessageActionRequest`). */
-const messageAction = {
-  accountId: guards.nonEmptyString,
-  messageId: guards.nonEmptyString,
-  markAsRead: guards.messageIds(),
-}
-
-/**
- * Validates the body of `POST /api/mail/reply`: a reply with text, someone to
- * reply to, and at most 500 recipients in all.
- */
-function validateReply(body: unknown): Validated<ReplyRequest> {
-  const validated = guards.validate<ReplyRequest>(body, {
-    ...messageAction,
-    body: guards.text(MAX_TEXT_LENGTH, { required: true }),
-    to: guards.listOf(guards.participant, { min: 1, max: MAX_RECIPIENTS }),
-    cc: guards.listOf(guards.participant, { max: MAX_RECIPIENTS }),
-  })
-  const { value } = validated
-  if (value && value.to.length + value.cc.length > MAX_RECIPIENTS) {
-    return { field: 'cc' }
-  }
-  return validated
-}
-
-/** Validates the body of `POST /api/mail/forward`: exactly one recipient, for now. */
-function validateForward(body: unknown): Validated<ForwardRequest> {
-  return guards.validate<ForwardRequest>(body, {
-    ...messageAction,
-    to: guards.listOf(guards.participant, { min: 1, max: 1 }),
-    note: guards.text(MAX_TEXT_LENGTH),
-  })
-}
 
 /**
  * Best effort: the mail is out, so a failure here is logged and not reported.
@@ -86,6 +45,6 @@ async function forward(
   await markAsReadQuietly(mailbox, markAsRead)
 }
 
-const outgoing = { validateReply, validateForward, reply, forward }
+const outgoing = { reply, forward }
 
 export default outgoing

@@ -1,8 +1,16 @@
 import { defineConfig } from 'vite-plus'
 import { defineVitestProject } from '@nuxt/test-utils/config'
 import { playwright } from 'vite-plus/test/browser-playwright'
+import { resolveModulePath } from 'exsolve'
 
 const rootDir = import.meta.dirname
+
+/** The h3 that Nitro runs (v1, through Nuxt), for the server specs; the project's own `h3` is v2, for build-time modules. */
+const nitroH3 = resolveModulePath('h3', {
+  from: resolveModulePath('@nuxt/nitro-server', {
+    from: resolveModulePath('nuxt', { from: `${rootDir}/` }),
+  }),
+})
 
 export default defineConfig({
   fmt: {
@@ -159,6 +167,7 @@ export default defineConfig({
             '~~': rootDir,
             '#shared': `${rootDir}/shared`,
             '#server': `${rootDir}/server`,
+            'h3': nitroH3,
           },
         },
         test: {
