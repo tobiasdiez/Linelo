@@ -63,6 +63,7 @@ async function setup({
 describe('ranking: the starting batch', () => {
   it('judges the newest 50 unread messages and ends, without listing', async () => {
     expect.hasAssertions()
+
     const judge = fakeJudge()
     const { mailbox, dependencies, rows } = await setup({ unread: envelopes(MANY), judge })
 
@@ -70,6 +71,7 @@ describe('ranking: the starting batch', () => {
 
     const judged = await rows()
     const ids = new Set(envelopes(JUDGE_PAGE).map(entry => entry.id))
+
     expect({
       count: judged.length,
       newest: judged.every(row => ids.has(row.messageId)),
@@ -83,6 +85,7 @@ describe('ranking: the starting batch', () => {
 
   it('scans Sent Items only when there is no profile yet', async () => {
     expect.hasAssertions()
+
     const { mailbox, dependencies } = await setup()
 
     await sync.step(mailbox, dependencies, { start: true })
@@ -97,6 +100,7 @@ describe('ranking: the starting batch', () => {
 describe('ranking: syncing', () => {
   it('lists, judges and finishes on a first sync', async () => {
     expect.hasAssertions()
+
     const judge = fakeJudge()
     const { db, accountId, mailbox, dependencies, rows } = await setup({
       unread: envelopes(THREE),
@@ -110,7 +114,9 @@ describe('ranking: syncing', () => {
       limit: MAX_LISTED,
     })
     expect(judge.judge).toHaveBeenCalledTimes(THREE)
+
     const judged = await rows()
+
     expect(judged.map(row => [row.messageId, row.score === null])).toStrictEqual([
       ['m0', false],
       ['m1', false],
@@ -125,6 +131,7 @@ describe('ranking: syncing', () => {
 
   it('resumes where a step stopped, and judges every message once', async () => {
     expect.hasAssertions()
+
     const time = clock()
     // Each answer takes 1.2 s of the step's budget of a minute: one page per step
     const judge = fakeJudge(() => {
@@ -157,6 +164,7 @@ describe('ranking: syncing', () => {
 
   it('adds unknown messages and removes those no longer unread', async () => {
     expect.hasAssertions()
+
     const judge = fakeJudge()
     const { mailbox, dependencies, rows, time } = await setup({ unread: envelopes(THREE), judge })
     await sync.step(mailbox, dependencies, { start: false })
@@ -168,12 +176,14 @@ describe('ranking: syncing', () => {
     await expect(sync.step(mailbox, dependencies, { start: false })).resolves.toBe('done')
 
     const found = await rows()
+
     expect(found.map(row => row.messageId)).toStrictEqual(['m0', 'm2', 'new0', 'new1'])
     expect(judge.judge).toHaveBeenCalledTimes(THREE + 2)
   })
 
   it('asks again for answers of another judge, and deletes a row missing from its page', async () => {
     expect.hasAssertions()
+
     const { mailbox, dependencies, rows, time } = await setup({ unread: envelopes(THREE) })
     await sync.step(mailbox, dependencies, { start: false })
     // Read in Outlook since; the listing is too recent to notice
@@ -189,7 +199,9 @@ describe('ranking: syncing', () => {
     expect(mailbox.provider.listUnreadIds).toHaveBeenCalledExactlyOnceWith(mailbox.connection, {
       limit: MAX_LISTED,
     })
+
     const found = await rows()
+
     expect(found.map(row => [row.messageId, row.judge])).toStrictEqual([
       ['m0', 'fake/2'],
       ['m2', 'fake/2'],
@@ -198,6 +210,7 @@ describe('ranking: syncing', () => {
 
   it('keeps the rules’ score when the judge fails, finishes, and asks again ten minutes later', async () => {
     expect.hasAssertions()
+
     const failing = fakeJudge(() => {
       throw new Error('Jev is down')
     })
@@ -221,6 +234,7 @@ describe('ranking: syncing', () => {
 
   it('marks a call cut off by the budget as tried, and leaves calls it never started for the next step', async () => {
     expect.hasAssertions()
+
     const budget = new AbortController()
     const judge = fakeJudge()
     // The first call runs when the budget ends; it answers only by failing, as a fetch does
@@ -257,6 +271,7 @@ describe('ranking: syncing', () => {
 
   it('keeps every unread row when a provider answers pages shorter than asked for', async () => {
     expect.hasAssertions()
+
     const { mailbox, dependencies, rows } = await setup({ unread: envelopes(TWO_PAGES_AND_SOME) })
     const full = mailbox.provider.listUnread.getMockImplementation()
     mailbox.provider.listUnread.mockImplementation(async (connection, listing) => {
@@ -270,6 +285,7 @@ describe('ranking: syncing', () => {
     ]
 
     const found = await rows()
+
     expect({
       steps,
       rows: found.length,
@@ -283,6 +299,7 @@ describe('ranking: syncing', () => {
 
   it('keeps every row when a starting batch reads a short page from an index that is full', async () => {
     expect.hasAssertions()
+
     const { mailbox, dependencies, rows } = await setup({ unread: envelopes(TWO_PAGES_AND_SOME) })
     await sync.step(mailbox, dependencies, { start: false })
     mailbox.provider.listUnread.mockResolvedValue(envelopes(SHORT))
@@ -294,6 +311,7 @@ describe('ranking: syncing', () => {
 
   it('brings back a resolved message that the mailbox lists as unread again after the grace period', async () => {
     expect.hasAssertions()
+
     const { db, accountId, mailbox, dependencies, rows, time } = await setup({
       unread: envelopes(2),
     })
@@ -311,6 +329,7 @@ describe('ranking: syncing', () => {
     await sync.step(mailbox, dependencies, { start: false })
 
     const found = await rows()
+
     // Resolved three minutes ago (m0) and one minute ago (m1): Graph may not show the second as read yet
     expect(found.map(row => [row.messageId, row.resolvedAt === NONE])).toStrictEqual([
       ['m0', true],
@@ -320,6 +339,7 @@ describe('ranking: syncing', () => {
 
   it('logs once per step how many messages the judge answered for, and the tokens it read', async () => {
     expect.hasAssertions()
+
     const judge = fakeJudge()
     judge.judge.mockResolvedValue({ answers: rankingFakes.asks, inputTokens: TOKENS })
     const log = vi.fn<(message: string, details: unknown) => void>()
@@ -337,6 +357,7 @@ describe('ranking: syncing', () => {
 
   it('takes a message out of the index when its judge page cannot reach it, and says so', async () => {
     expect.hasAssertions()
+
     const warn = vi.spyOn(console, 'warn').mockReturnValue()
     // More messages of one second than a page holds: here, two of the same second and a page of one
     const sameSecond = minutesAgo(1)
@@ -360,6 +381,7 @@ describe('ranking: syncing', () => {
 describe('ranking: one rule for what a row needs', () => {
   it('is the same in the database as in code', async () => {
     expect.hasAssertions()
+
     const { db, accountId } = await setup()
     const long = new Date(NOW.getTime() - MINUTES.listingAge * 2 * MS_PER_MINUTE)
     const facts: Ranking.Facts = {
@@ -404,6 +426,7 @@ describe('ranking: one rule for what a row needs', () => {
         .select({ messageId: schema.unreadMessages.messageId })
         .from(schema.unreadMessages)
         .where(indexStore.needsWork(term))
+
       expect(
         all
           .filter(row => indexStore.workFor(row, term) !== 'skip')
@@ -417,15 +440,20 @@ describe('ranking: one rule for what a row needs', () => {
 describe('ranking: one step at a time per mailbox', () => {
   it('answers busy while another step holds the lease, and goes ahead once it ran out', async () => {
     expect.hasAssertions()
+
     const gate = Promise.withResolvers<Ranking.Answers>()
     const slow = fakeJudge(() => gate.promise)
     const { db, accountId, mailbox, dependencies, time } = await setup({ judge: slow })
 
     const first = sync.step(mailbox, dependencies, { start: false })
+
     await expect.poll(() => slow.judge.mock.calls.length).toBe(1)
+
     const second = await sync.step(mailbox, dependencies, { start: false })
     gate.resolve(rankingFakes.asks)
+
     await expect(first).resolves.toBe('done')
+
     // A step that never gave its lease back (a crashed server)
     await indexStore.claimLease(db, accountId, {
       now: time.now(),
@@ -440,6 +468,7 @@ describe('ranking: one step at a time per mailbox', () => {
 
   it('steps every mailbox of the user, and says whether all are done or one was busy', async () => {
     expect.hasAssertions()
+
     const { db, accountIds } = await rankingFakes.database(2)
     const [personal = '', office = ''] = accountIds
     const mailboxes = [
@@ -463,6 +492,7 @@ describe('ranking: one step at a time per mailbox', () => {
 
   it('gives the lease back when a call to the mailbox fails', async () => {
     expect.hasAssertions()
+
     const { mailbox, dependencies } = await setup()
     mailbox.provider.listUnreadIds.mockRejectedValueOnce(new Error('Graph is down'))
 
@@ -474,6 +504,7 @@ describe('ranking: one step at a time per mailbox', () => {
 
   it('lets every mailbox finish its step before passing on a failure', async () => {
     expect.hasAssertions()
+
     const { db, accountIds } = await rankingFakes.database(2)
     const [personal = '', office = ''] = accountIds
     const failing = rankingFakes.mailbox(personal, { unread: envelopes(1) })

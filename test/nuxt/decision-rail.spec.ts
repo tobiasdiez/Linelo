@@ -65,6 +65,7 @@ function holdKey(key: string): void {
 describe('decision rail', () => {
   it('marks the suggestions as AI only where a model contributed', async () => {
     expect.hasAssertions()
+
     // The handled suggestion from a List-Unsubscribe header alone
     const byRules = { ...storyItem('thread-newsletter'), assisted: false }
 
@@ -98,7 +99,9 @@ describe('decision rail', () => {
 
     await withRail(async () => {
       await userEvent.keyboard('1')
+
       await expect.element(replyBox()).toHaveFocus()
+
       await userEvent.keyboard('{Escape}')
 
       await expect
@@ -112,7 +115,9 @@ describe('decision rail', () => {
 
     await withRail(async () => {
       await userEvent.keyboard('r')
+
       await expect.element(replyBox()).toHaveFocus()
+
       await page.getByRole('button', { name: 'Back' }).click()
 
       await expect.element(page.getByRole('button', { name: 'Reply', exact: true })).toHaveFocus()
@@ -125,7 +130,9 @@ describe('decision rail', () => {
     const keepFriday = storySuggestion('thread-vendor-review', 'vendor-review-keep-friday', 'reply')
     await withRail(async () => {
       await userEvent.keyboard('1')
+
       await expect.element(replyBox()).toHaveFocus()
+
       await userEvent.keyboard(' See you then.')
       await userEvent.keyboard('{Escape}')
       await userEvent.keyboard('2')
@@ -149,7 +156,9 @@ describe('decision rail', () => {
 
     await withRail(async ({ onResolve }) => {
       await userEvent.keyboard('r')
+
       await expect.element(replyBox()).toHaveFocus()
+
       await userEvent.keyboard('h')
 
       await expect.element(replyBox()).toHaveValue('h')
@@ -163,7 +172,9 @@ describe('decision rail', () => {
 
     await withRail(async ({ onResolve }) => {
       await userEvent.keyboard('1')
+
       await expect.element(replyBox()).toHaveFocus()
+
       await userEvent.keyboard(SEND_KEYS)
 
       expect(onResolve).toHaveBeenCalledExactlyOnceWith({
@@ -196,7 +207,9 @@ describe('decision rail', () => {
 
     await withRail(async ({ onResolve }) => {
       await userEvent.keyboard('r')
+
       await expect.element(replyBox()).toHaveFocus()
+
       await userEvent.keyboard(SEND_KEYS)
 
       await expect.element(page.getByRole('button', { name: 'Send reply' })).toBeDisabled()
@@ -370,10 +383,14 @@ describe('decision rail', () => {
 
     await withRail(async () => {
       await userEvent.keyboard('1')
+
       await expect.element(replyBox()).toHaveFocus()
+
       await userEvent.keyboard('{Escape}')
       await userEvent.keyboard('d')
+
       await expect.element(recipientBox()).toHaveFocus()
+
       await userEvent.keyboard('{Escape}')
 
       await expect.element(page.getByRole('button', { name: 'Delegate' })).toHaveFocus()
@@ -402,10 +419,14 @@ describe('decision rail', () => {
 
     await withRail(async () => {
       await userEvent.keyboard('1')
+
       await expect.element(replyBox()).toHaveFocus()
+
       await userEvent.keyboard('{Escape}')
       await userEvent.keyboard('r')
+
       await expect.element(replyBox()).toHaveFocus()
+
       await userEvent.keyboard('{Escape}')
 
       await expect.element(page.getByRole('button', { name: 'Reply', exact: true })).toHaveFocus()

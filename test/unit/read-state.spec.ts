@@ -26,6 +26,7 @@ describe('read state', () => {
 
   it('marks the messages in the mailbox they belong to', async () => {
     expect.hasAssertions()
+
     const personal = mailFakes.mailbox('personal')
     const office = mailFakes.mailbox('office')
 
@@ -45,6 +46,7 @@ describe('read state', () => {
 
   it("refuses an account that is not one of the user's mailboxes", async () => {
     expect.hasAssertions()
+
     const personal = mailFakes.mailbox('personal')
 
     await expect(

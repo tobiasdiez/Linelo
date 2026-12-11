@@ -26,6 +26,7 @@ async function setupContext() {
 describe('calendar context', () => {
   it('asks for calendar access when no account has a calendar', async () => {
     expect.hasAssertions()
+
     const { userId, dependencies } = await setupContext()
 
     await expect(loadContext(dependencies, { userId, now: NOW })).rejects.toMatchObject({
@@ -35,6 +36,7 @@ describe('calendar context', () => {
 
   it('makes the oldest account with a calendar the main one', async () => {
     expect.hasAssertions()
+
     const { db, userId, dependencies } = await setupContext()
     const [first, second] = await db
       .insert(schema.accounts)
