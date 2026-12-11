@@ -1,7 +1,5 @@
 <script setup lang="ts">
-import CalendarPicker from './calendar/CalendarPicker.vue'
 import type { DropdownMenuItem } from '@nuxt/ui'
-import authClient from '~/utils/auth-client'
 
 const LOGO_SIZE = 26
 

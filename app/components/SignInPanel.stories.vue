@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import SignInPanel from './SignInPanel.vue'
+import { SignInPanel } from '#components'
 </script>
 
 <template>

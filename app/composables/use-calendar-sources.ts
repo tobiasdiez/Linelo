@@ -6,7 +6,6 @@ import type {
 } from '#shared/api/calendar'
 import type { ComputedRef } from 'vue'
 import type { LoadStatus } from '~/types/calendar-view'
-import isConsentError from '~/utils/is-consent-error'
 import stateKeys from '~/data/state-keys'
 
 interface CalendarSources {
