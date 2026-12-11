@@ -204,6 +204,7 @@ overrides:
 
 patchedDependencies:
   '@microsoft/msgraph-sdk-core@1.0.0-preview.17': 757dc66cc11413ff3eb1efe1833a676683427ea7e298c1b3b17c62a707b9316d
+  '@storybook-vue/nuxt@11.0.0': 6f4b222e4d3e8fe2c826f01d934ff199fa5a7cd657b894322a4c5a2733c5d015
 
 importers:
 
@@ -272,7 +273,7 @@ importers:
     devDependencies:
       '@chromatic-com/storybook':
         specifier: 5.6.1
-        version: 5.6.1(storybook@11.0.3(react@19.3.1))
+        version: 5.6.1(storybook@11.0.4(react@19.3.1))
       '@microsoft/microsoft-graph-types':
         specifier: 2.43.1
         version: 2.43.1
@@ -287,7 +288,7 @@ importers:
         version: 4.4.0(cf2bdf7da0191bfa1082d51eea11631a)
       '@nuxtjs/storybook':
         specifier: 11.0.0
-        version: 11.0.0(0b6e0ea9db653bfa3a50d89631de7368)
+        version: 11.0.0(347c4cb36019f102ee0d58253081cf2d)
       '@playwright/test':
         specifier: 1.65.2
         version: 1.65.2
@@ -316,11 +317,11 @@ importers:
         specifier: 1.3.4
         version: 1.3.4
       storybook:
-        specifier: 11.0.3
-        version: 11.0.3(react@19.3.1)
+        specifier: 11.0.4
+        version: 11.0.4(react@19.3.1)
       storybook-vue-addon:
         specifier: 0.7.1
-        version: 0.7.1(2141041cb3b6743e853bbda887189539)
+        version: 0.7.1(972e28e01d73e59e00b89f54713196f4)
       vite:
         specifier: 'catalog:'
         version: '@voidzero-dev/vite-plus-core@8.4.0(@types/node@26.6.11)(@volar/typescript@2.4.33(typescript@6.0.3))(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsrs@7.1.0-beta.tsrs7)(tsx@4.23.15)(typescript@6.0.3)'
@@ -5907,8 +5908,8 @@ packages:
       webpack:
         optional: true
 
-  storybook@11.0.3:
-    resolution: {integrity: sha512-xbC8nG9rdZWpXe8L6nbZl/GGWZBR+Ib5YBivd+e7FRD8Q+HJYOcfl6u0qNbMMR1qI6nfrTE+poWpEIBxuSB1qg==}
+  storybook@11.0.4:
+    resolution: {integrity: sha512-E2AU/jVZId9VIOszh3AuKg7tdygSOfop/UwUUrkGKCNNtpkyPdpjkUciz9m4gjAmDJN0th0VfRr0B6FY7OH27w==}
     hasBin: true
     peerDependencies:
       '@types/react': ^18.0.0 || ^19.0.0
@@ -6949,12 +6950,12 @@ snapshots:
     dependencies:
       fontkitten: 1.0.3
 
-  '@chromatic-com/storybook@5.6.1(storybook@11.0.3(react@19.3.1))':
+  '@chromatic-com/storybook@5.6.1(storybook@11.0.4(react@19.3.1))':
     dependencies:
       '@neoconfetti/react': 1.0.0
       chromatic: 18.18.1
       jsonfile: 6.2.1
-      storybook: 11.0.3(react@19.3.1)
+      storybook: 11.0.4(react@19.3.1)
       strip-ansi: 7.2.0
     transitivePeerDependencies:
       - '@chromatic-com/cypress'
@@ -8286,16 +8287,16 @@ snapshots:
       - rolldown
       - unplugin
 
-  '@nuxtjs/storybook@11.0.0(0b6e0ea9db653bfa3a50d89631de7368)':
+  '@nuxtjs/storybook@11.0.0(347c4cb36019f102ee0d58253081cf2d)':
     dependencies:
       '@nuxt/devtools-kit': 4.3.0(c4602b2ed67edcc514130aca63d838e0)
       '@nuxt/kit': 4.7.1(@nuxt/schema@4.7.1)(confbox@0.3.2)(dotenv@17.4.2)(giget@3.3.1)(jiti@2.7.0)(magic-string@1.4.5)(mlly@1.8.2)(oxc-parser@0.161.0)(rolldown@1.3.4)(unplugin@3.7.0(@voidzero-dev/vite-plus-core@8.4.0(@types/node@26.6.11)(@volar/typescript@2.4.33(typescript@6.0.3))(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsrs@7.1.0-beta.tsrs7)(tsx@4.23.15)(typescript@6.0.3))(esbuild@0.28.2)(rolldown@1.3.4)(rollup@4.70.2))
-      '@storybook-vue/nuxt': 11.0.0(6703d285b755397862a64748e589a10b)
-      '@storybook/vite-plugin': 0.3.0(@voidzero-dev/vite-plus-core@8.4.0(@types/node@26.6.11)(@volar/typescript@2.4.33(typescript@6.0.3))(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsrs@7.1.0-beta.tsrs7)(tsx@4.23.15)(typescript@6.0.3))(storybook@11.0.3(react@19.3.1))
+      '@storybook-vue/nuxt': 11.0.0(patch_hash=6f4b222e4d3e8fe2c826f01d934ff199fa5a7cd657b894322a4c5a2733c5d015)(3a0a360c20eb8cbcc09af67af468773b)
+      '@storybook/vite-plugin': 0.3.0(@voidzero-dev/vite-plus-core@8.4.0(@types/node@26.6.11)(@volar/typescript@2.4.33(typescript@6.0.3))(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsrs@7.1.0-beta.tsrs7)(tsx@4.23.15)(typescript@6.0.3))(storybook@11.0.4(react@19.3.1))
       consola: 3.4.2
       defu: 6.1.7
       pathe: 2.0.3
-      storybook: 11.0.3(react@19.3.1)
+      storybook: 11.0.4(react@19.3.1)
       ufo: 1.6.4
       vite: '@voidzero-dev/vite-plus-core@8.4.0(@types/node@26.6.11)(@volar/typescript@2.4.33(typescript@6.0.3))(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsrs@7.1.0-beta.tsrs7)(tsx@4.23.15)(typescript@6.0.3)'
     transitivePeerDependencies:
@@ -8859,15 +8860,15 @@ snapshots:
 
   '@std-uritemplate/std-uritemplate@2.0.13': {}
 
-  '@storybook-vue/nuxt@11.0.0(6703d285b755397862a64748e589a10b)':
+  '@storybook-vue/nuxt@11.0.0(patch_hash=6f4b222e4d3e8fe2c826f01d934ff199fa5a7cd657b894322a4c5a2733c5d015)(3a0a360c20eb8cbcc09af67af468773b)':
     dependencies:
       '@nuxt/kit': 4.7.1(@nuxt/schema@4.7.1)(confbox@0.3.2)(dotenv@17.4.2)(giget@3.3.1)(jiti@2.7.0)(magic-string@1.4.5)(mlly@1.8.2)(oxc-parser@0.161.0)(rolldown@1.3.4)(unplugin@3.7.0(@voidzero-dev/vite-plus-core@8.4.0(@types/node@26.6.11)(@volar/typescript@2.4.33(typescript@6.0.3))(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsrs@7.1.0-beta.tsrs7)(tsx@4.23.15)(typescript@6.0.3))(esbuild@0.28.2)(rolldown@1.3.4)(rollup@4.70.2))
       '@nuxt/schema': 4.7.1
       '@nuxt/vite-builder': 4.7.1(@babel/plugin-syntax-jsx@7.29.17(@babel/core@7.29.17(supports-color@10.2.2)))(@nuxt/schema@4.7.1)(@types/node@26.6.11)(@volar/typescript@2.4.33(typescript@6.0.3))(confbox@0.3.2)(dotenv@17.4.2)(esbuild@0.28.2)(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))(giget@3.3.1)(jiti@2.7.0)(magic-string@1.4.5)(mlly@1.8.2)(nuxt@4.7.1(4beebe2fb1cbec2f1c3b426b08cc57a4))(optionator@0.9.4)(oxc-parser@0.161.0)(oxlint@1.96.0(vite-plus@1.9.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(@vitest/browser-playwright@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(@volar/typescript@2.4.33(typescript@6.0.3))(esbuild@0.28.2)(jiti@2.7.0)(playwright@1.65.2)(terser@5.51.4)(tsx@4.23.15)(typescript@6.0.3)))(rolldown@1.3.4)(rollup-plugin-visualizer@7.3.0(rolldown@1.3.4)(rollup@4.70.2))(rollup@4.70.2)(supports-color@10.2.2)(terser@5.51.4)(tsrs@7.1.0-beta.tsrs7)(tsx@4.23.15)(typescript@6.0.3)(vue@3.5.47(typescript@6.0.3))
       '@rollup/plugin-replace': 6.0.3(rollup@4.70.2)
-      '@storybook/builder-vite': 11.0.4(@voidzero-dev/vite-plus-core@8.4.0(@types/node@26.6.11)(@volar/typescript@2.4.33(typescript@6.0.3))(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsrs@7.1.0-beta.tsrs7)(tsx@4.23.15)(typescript@6.0.3))(storybook@11.0.3(react@19.3.1))
-      '@storybook/vue3': 11.0.4(storybook@11.0.3(react@19.3.1))(typescript@6.0.3)(vue@3.5.47(typescript@6.0.3))
-      '@storybook/vue3-vite': 11.0.4(@voidzero-dev/vite-plus-core@8.4.0(@types/node@26.6.11)(@volar/typescript@2.4.33(typescript@6.0.3))(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsrs@7.1.0-beta.tsrs7)(tsx@4.23.15)(typescript@6.0.3))(storybook@11.0.3(react@19.3.1))(typescript@6.0.3)(vue@3.5.47(typescript@6.0.3))
+      '@storybook/builder-vite': 11.0.4(@voidzero-dev/vite-plus-core@8.4.0(@types/node@26.6.11)(@volar/typescript@2.4.33(typescript@6.0.3))(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsrs@7.1.0-beta.tsrs7)(tsx@4.23.15)(typescript@6.0.3))(storybook@11.0.4(react@19.3.1))
+      '@storybook/vue3': 11.0.4(storybook@11.0.4(react@19.3.1))(typescript@6.0.3)(vue@3.5.47(typescript@6.0.3))
+      '@storybook/vue3-vite': 11.0.4(@voidzero-dev/vite-plus-core@8.4.0(@types/node@26.6.11)(@volar/typescript@2.4.33(typescript@6.0.3))(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsrs@7.1.0-beta.tsrs7)(tsx@4.23.15)(typescript@6.0.3))(storybook@11.0.4(react@19.3.1))(typescript@6.0.3)(vue@3.5.47(typescript@6.0.3))
       defu: 6.1.7
       h3: 1.15.11
       knitwork: 1.3.0
@@ -8877,7 +8878,7 @@ snapshots:
       ofetch: 1.5.1
       oxc-parser: 0.161.0
       pathe: 2.0.3
-      storybook: 11.0.3(react@19.3.1)
+      storybook: 11.0.4(react@19.3.1)
       ufo: 1.6.4
       unctx: 3.0.1(magic-string@1.4.5)(oxc-parser@0.161.0)(rolldown@1.3.4)(unplugin@3.7.0(@voidzero-dev/vite-plus-core@8.4.0(@types/node@26.6.11)(@volar/typescript@2.4.33(typescript@6.0.3))(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsrs@7.1.0-beta.tsrs7)(tsx@4.23.15)(typescript@6.0.3))(esbuild@0.28.2)(rolldown@1.3.4)(rollup@4.70.2))
       unplugin: 3.7.0(@voidzero-dev/vite-plus-core@8.4.0(@types/node@26.6.11)(@volar/typescript@2.4.33(typescript@6.0.3))(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsrs@7.1.0-beta.tsrs7)(tsx@4.23.15)(typescript@6.0.3))(esbuild@0.28.2)(rolldown@1.3.4)(rollup@4.70.2)
@@ -8903,15 +8904,15 @@ snapshots:
       - unloader
       - webpack
 
-  '@storybook/builder-vite@10.6.10(@voidzero-dev/vite-plus-core@8.4.0(@types/node@26.6.11)(@volar/typescript@2.4.33(typescript@6.0.3))(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsrs@7.1.0-beta.tsrs7)(tsx@4.23.15)(typescript@6.0.3))(storybook@11.0.3(react@19.3.1))':
+  '@storybook/builder-vite@10.6.10(@voidzero-dev/vite-plus-core@8.4.0(@types/node@26.6.11)(@volar/typescript@2.4.33(typescript@6.0.3))(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsrs@7.1.0-beta.tsrs7)(tsx@4.23.15)(typescript@6.0.3))(storybook@11.0.4(react@19.3.1))':
     dependencies:
-      storybook: 11.0.3(react@19.3.1)
+      storybook: 11.0.4(react@19.3.1)
       ts-dedent: 2.3.0
       vite: '@voidzero-dev/vite-plus-core@8.4.0(@types/node@26.6.11)(@volar/typescript@2.4.33(typescript@6.0.3))(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsrs@7.1.0-beta.tsrs7)(tsx@4.23.15)(typescript@6.0.3)'
 
-  '@storybook/builder-vite@11.0.4(@voidzero-dev/vite-plus-core@8.4.0(@types/node@26.6.11)(@volar/typescript@2.4.33(typescript@6.0.3))(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsrs@7.1.0-beta.tsrs7)(tsx@4.23.15)(typescript@6.0.3))(storybook@11.0.3(react@19.3.1))':
+  '@storybook/builder-vite@11.0.4(@voidzero-dev/vite-plus-core@8.4.0(@types/node@26.6.11)(@volar/typescript@2.4.33(typescript@6.0.3))(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsrs@7.1.0-beta.tsrs7)(tsx@4.23.15)(typescript@6.0.3))(storybook@11.0.4(react@19.3.1))':
     dependencies:
-      storybook: 11.0.3(react@19.3.1)
+      storybook: 11.0.4(react@19.3.1)
       vite: '@voidzero-dev/vite-plus-core@8.4.0(@types/node@26.6.11)(@volar/typescript@2.4.33(typescript@6.0.3))(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsrs@7.1.0-beta.tsrs7)(tsx@4.23.15)(typescript@6.0.3)'
 
   '@storybook/global@5.0.0': {}
@@ -8922,42 +8923,42 @@ snapshots:
 
   '@storybook/mdx2-csf@1.1.0': {}
 
-  '@storybook/vite-plugin@0.3.0(@voidzero-dev/vite-plus-core@8.4.0(@types/node@26.6.11)(@volar/typescript@2.4.33(typescript@6.0.3))(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsrs@7.1.0-beta.tsrs7)(tsx@4.23.15)(typescript@6.0.3))(storybook@11.0.3(react@19.3.1))':
+  '@storybook/vite-plugin@0.3.0(@voidzero-dev/vite-plus-core@8.4.0(@types/node@26.6.11)(@volar/typescript@2.4.33(typescript@6.0.3))(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsrs@7.1.0-beta.tsrs7)(tsx@4.23.15)(typescript@6.0.3))(storybook@11.0.4(react@19.3.1))':
     dependencies:
       pathe: 1.1.2
       polka: 1.0.0-next.28
-      storybook: 11.0.3(react@19.3.1)
+      storybook: 11.0.4(react@19.3.1)
       vite: '@voidzero-dev/vite-plus-core@8.4.0(@types/node@26.6.11)(@volar/typescript@2.4.33(typescript@6.0.3))(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsrs@7.1.0-beta.tsrs7)(tsx@4.23.15)(typescript@6.0.3)'
 
-  '@storybook/vue3-vite@10.6.10(@voidzero-dev/vite-plus-core@8.4.0(@types/node@26.6.11)(@volar/typescript@2.4.33(typescript@6.0.3))(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsrs@7.1.0-beta.tsrs7)(tsx@4.23.15)(typescript@6.0.3))(storybook@11.0.3(react@19.3.1))(typescript@6.0.3)(vue@3.5.47(typescript@6.0.3))':
+  '@storybook/vue3-vite@10.6.10(@voidzero-dev/vite-plus-core@8.4.0(@types/node@26.6.11)(@volar/typescript@2.4.33(typescript@6.0.3))(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsrs@7.1.0-beta.tsrs7)(tsx@4.23.15)(typescript@6.0.3))(storybook@11.0.4(react@19.3.1))(typescript@6.0.3)(vue@3.5.47(typescript@6.0.3))':
     dependencies:
-      '@storybook/builder-vite': 10.6.10(@voidzero-dev/vite-plus-core@8.4.0(@types/node@26.6.11)(@volar/typescript@2.4.33(typescript@6.0.3))(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsrs@7.1.0-beta.tsrs7)(tsx@4.23.15)(typescript@6.0.3))(storybook@11.0.3(react@19.3.1))
-      '@storybook/vue3': 10.6.10(storybook@11.0.3(react@19.3.1))(typescript@6.0.3)(vue@3.5.47(typescript@6.0.3))
+      '@storybook/builder-vite': 10.6.10(@voidzero-dev/vite-plus-core@8.4.0(@types/node@26.6.11)(@volar/typescript@2.4.33(typescript@6.0.3))(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsrs@7.1.0-beta.tsrs7)(tsx@4.23.15)(typescript@6.0.3))(storybook@11.0.4(react@19.3.1))
+      '@storybook/vue3': 10.6.10(storybook@11.0.4(react@19.3.1))(typescript@6.0.3)(vue@3.5.47(typescript@6.0.3))
       magic-string: 1.4.5
-      storybook: 11.0.3(react@19.3.1)
+      storybook: 11.0.4(react@19.3.1)
       vite: '@voidzero-dev/vite-plus-core@8.4.0(@types/node@26.6.11)(@volar/typescript@2.4.33(typescript@6.0.3))(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsrs@7.1.0-beta.tsrs7)(tsx@4.23.15)(typescript@6.0.3)'
     optionalDependencies:
       typescript: 6.0.3
     transitivePeerDependencies:
       - vue
 
-  '@storybook/vue3-vite@11.0.4(@voidzero-dev/vite-plus-core@8.4.0(@types/node@26.6.11)(@volar/typescript@2.4.33(typescript@6.0.3))(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsrs@7.1.0-beta.tsrs7)(tsx@4.23.15)(typescript@6.0.3))(storybook@11.0.3(react@19.3.1))(typescript@6.0.3)(vue@3.5.47(typescript@6.0.3))':
+  '@storybook/vue3-vite@11.0.4(@voidzero-dev/vite-plus-core@8.4.0(@types/node@26.6.11)(@volar/typescript@2.4.33(typescript@6.0.3))(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsrs@7.1.0-beta.tsrs7)(tsx@4.23.15)(typescript@6.0.3))(storybook@11.0.4(react@19.3.1))(typescript@6.0.3)(vue@3.5.47(typescript@6.0.3))':
     dependencies:
-      '@storybook/builder-vite': 11.0.4(@voidzero-dev/vite-plus-core@8.4.0(@types/node@26.6.11)(@volar/typescript@2.4.33(typescript@6.0.3))(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsrs@7.1.0-beta.tsrs7)(tsx@4.23.15)(typescript@6.0.3))(storybook@11.0.3(react@19.3.1))
-      '@storybook/vue3': 11.0.4(storybook@11.0.3(react@19.3.1))(typescript@6.0.3)(vue@3.5.47(typescript@6.0.3))
+      '@storybook/builder-vite': 11.0.4(@voidzero-dev/vite-plus-core@8.4.0(@types/node@26.6.11)(@volar/typescript@2.4.33(typescript@6.0.3))(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsrs@7.1.0-beta.tsrs7)(tsx@4.23.15)(typescript@6.0.3))(storybook@11.0.4(react@19.3.1))
+      '@storybook/vue3': 11.0.4(storybook@11.0.4(react@19.3.1))(typescript@6.0.3)(vue@3.5.47(typescript@6.0.3))
       magic-string: 1.4.5
-      storybook: 11.0.3(react@19.3.1)
+      storybook: 11.0.4(react@19.3.1)
       typescript: 6.0.3
       vite: '@voidzero-dev/vite-plus-core@8.4.0(@types/node@26.6.11)(@volar/typescript@2.4.33(typescript@6.0.3))(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsrs@7.1.0-beta.tsrs7)(tsx@4.23.15)(typescript@6.0.3)'
     transitivePeerDependencies:
       - vue
 
-  '@storybook/vue3@10.6.10(storybook@11.0.3(react@19.3.1))(typescript@6.0.3)(vue@3.5.47(typescript@6.0.3))':
+  '@storybook/vue3@10.6.10(storybook@11.0.4(react@19.3.1))(typescript@6.0.3)(vue@3.5.47(typescript@6.0.3))':
     dependencies:
       '@storybook/global': 5.0.0
       '@vue/compiler-dom': 3.5.47
       '@vue/language-core': 3.4.1
-      storybook: 11.0.3(react@19.3.1)
+      storybook: 11.0.4(react@19.3.1)
       type-fest: 5.10.0
       vue: 3.5.47(typescript@6.0.3)
       vue-component-meta: 3.4.1(typescript@6.0.3)
@@ -8966,12 +8967,12 @@ snapshots:
     optionalDependencies:
       typescript: 6.0.3
 
-  '@storybook/vue3@11.0.4(storybook@11.0.3(react@19.3.1))(typescript@6.0.3)(vue@3.5.47(typescript@6.0.3))':
+  '@storybook/vue3@11.0.4(storybook@11.0.4(react@19.3.1))(typescript@6.0.3)(vue@3.5.47(typescript@6.0.3))':
     dependencies:
       '@types/pug': 2.0.10
       '@vue/compiler-dom': 3.5.47
       '@vue/language-core': 3.4.1
-      storybook: 11.0.3(react@19.3.1)
+      storybook: 11.0.4(react@19.3.1)
       type-fest: 5.10.0
       typescript: 6.0.3
       vue: 3.5.47(typescript@6.0.3)
@@ -12307,12 +12308,12 @@ snapshots:
 
   std-env@4.3.0: {}
 
-  storybook-vue-addon@0.7.1(2141041cb3b6743e853bbda887189539):
+  storybook-vue-addon@0.7.1(972e28e01d73e59e00b89f54713196f4):
     dependencies:
       '@storybook/mdx2-csf': 1.1.0
-      '@storybook/vue3-vite': 10.6.10(@voidzero-dev/vite-plus-core@8.4.0(@types/node@26.6.11)(@volar/typescript@2.4.33(typescript@6.0.3))(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsrs@7.1.0-beta.tsrs7)(tsx@4.23.15)(typescript@6.0.3))(storybook@11.0.3(react@19.3.1))(typescript@6.0.3)(vue@3.5.47(typescript@6.0.3))
+      '@storybook/vue3-vite': 10.6.10(@voidzero-dev/vite-plus-core@8.4.0(@types/node@26.6.11)(@volar/typescript@2.4.33(typescript@6.0.3))(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsrs@7.1.0-beta.tsrs7)(tsx@4.23.15)(typescript@6.0.3))(storybook@11.0.4(react@19.3.1))(typescript@6.0.3)(vue@3.5.47(typescript@6.0.3))
       consola: 3.4.2
-      storybook: 11.0.3(react@19.3.1)
+      storybook: 11.0.4(react@19.3.1)
       unplugin: 3.7.0(@voidzero-dev/vite-plus-core@8.4.0(@types/node@26.6.11)(@volar/typescript@2.4.33(typescript@6.0.3))(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsrs@7.1.0-beta.tsrs7)(tsx@4.23.15)(typescript@6.0.3))(esbuild@0.28.2)(rolldown@1.3.4)(rollup@4.70.2)
       vue: 3.5.47(typescript@6.0.3)
     optionalDependencies:
@@ -12329,7 +12330,7 @@ snapshots:
       - rolldown
       - unloader
 
-  storybook@11.0.3(react@19.3.1):
+  storybook@11.0.4(react@19.3.1):
     dependencies:
       '@storybook/global': 5.0.0
       '@storybook/icons': 2.2.0(react@19.3.1)
