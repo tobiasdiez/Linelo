@@ -10,13 +10,7 @@ import type {
 } from '#shared/api/calendar'
 import type { ComputedRef } from 'vue'
 import type { LoadStatus } from '~/types/calendar-view'
-import calendarClock from '~/utils/calendar-clock'
-import calendarTime from '#shared/utils/calendar-time'
-import httpStatus from '#shared/utils/http-status'
-import isConsentError from '~/utils/is-consent-error'
-import isRecord from '#shared/utils/is-record'
 import stateKeys from '~/data/state-keys'
-import week from '~/utils/week'
 
 /** A decision made in this session, for Undo and to keep its suggestion out of later week answers. */
 interface Resolution {

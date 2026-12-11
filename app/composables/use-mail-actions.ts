@@ -6,7 +6,6 @@ import type {
   Thread,
 } from '#shared/api/inbox'
 import type { ReplyRecipients } from '#shared/utils/reply-all-recipients'
-import decisionTarget from '#shared/utils/decision-target'
 
 interface Reply extends ReplyRecipients {
   body: string
