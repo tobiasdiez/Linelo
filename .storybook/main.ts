@@ -20,9 +20,6 @@ const config: StorybookConfig = {
   // Need to specify stories as workaround for https://github.com/storybookjs/storybook/issues/20761
   stories: ['../app/components/**/*.stories.vue'],
   // Serves `/logo.svg` and other public assets
-  staticDirs: [
-    '../public',
-    { from: nuxtFontsCache, to: '/_nuxt/fonts' },
-  ],
+  staticDirs: ['../public', { from: nuxtFontsCache, to: '/_nuxt/fonts' }],
 }
 export default config
