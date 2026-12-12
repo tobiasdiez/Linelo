@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vite-plus/test'
-import type { ApiServices } from '#server/utils/define-api-handler'
+import type { ApiServices } from '#server/utils/api-services'
 import MailError from '#server/mail/mail-error'
 import type { ReplyRequest } from '#shared/api/inbox'
 import apiServer from '../api-server'
@@ -14,7 +14,7 @@ import rankingFakes from '../../ranking-fakes'
 import read from '#server/api/mail/read.post'
 import reply from '#server/api/mail/reply.post'
 
-const { errorOf } = apiServer
+const { errorOf, issuesOf } = apiServer
 
 const routes = {
   'get /api/me': me,
@@ -58,6 +58,7 @@ function queued({ body }: { body: unknown }): unknown[] {
 describe('mail api', () => {
   it('answers who is signed in with their accounts, and no one when signed out', async () => {
     expect.hasAssertions()
+
     const { send, accountId } = await setupMail()
     const signedOut = apiServer.serve(routes, apiServer.services({ userOf: async () => undefined }))
 
@@ -75,6 +76,7 @@ describe('mail api', () => {
 
   it('answers the queue, and a sync step', async () => {
     expect.hasAssertions()
+
     const { send, post, accountId } = await setupMail()
 
     const queue = await send('/api/inbox?limit=5')
@@ -86,6 +88,7 @@ describe('mail api', () => {
 
   it('marks as read, records it in the index, and answers 204', async () => {
     expect.hasAssertions()
+
     const { post, send, accountId, mailbox } = await setupMail()
 
     const answer = await post('/api/mail/read', { accountId, messageIds: ['m1'], read: true })
@@ -101,6 +104,7 @@ describe('mail api', () => {
 
   it('sends a reply and a forward, and answers 204', async () => {
     expect.hasAssertions()
+
     const { post, mailbox, replying } = await setupMail()
     const { body: _text, cc: _cc, ...action } = replying
 
@@ -128,6 +132,7 @@ describe('mail api', () => {
 
   it('refuses a cross-site action and one that does not fit, before reaching a mailbox', async () => {
     expect.hasAssertions()
+
     const { send, post, mailboxesOf, replying } = await setupMail()
 
     const crossSite = await send('/api/mail/reply', {
@@ -137,15 +142,16 @@ describe('mail api', () => {
     })
     const empty = await post('/api/mail/reply', { ...replying, body: ' ' })
 
-    expect([errorOf(crossSite), errorOf(empty)]).toStrictEqual([
+    expect([errorOf(crossSite), issuesOf(empty)]).toStrictEqual([
       { status: 403, statusMessage: 'Cross-site request' },
-      { status: 400, statusMessage: 'Invalid request', data: { field: 'body' } },
+      [{ path: ['body'], message: 'Must not be blank' }],
     ])
     expect(mailboxesOf).not.toHaveBeenCalled()
   })
 
   it('answers 404 for an account that is not the user’s, and 401 when the mailbox refuses', async () => {
     expect.hasAssertions()
+
     vi.spyOn(console, 'error').mockReturnValue()
     const { send, post, mailboxesOf, replying } = await setupMail()
 

@@ -39,6 +39,7 @@ async function withStatus(): Promise<{
 describe('retry status', () => {
   it('moves focus to the title when it is shown', async () => {
     expect.hasAssertions()
+
     const { retryFailed } = await withStatus()
 
     await expect.element(page.getByRole('heading')).toHaveFocus()
@@ -47,6 +48,7 @@ describe('retry status', () => {
 
   it('gives focus back to the button after a retry that failed, and says so', async () => {
     expect.hasAssertions()
+
     const { busy, retryFailed } = await withStatus()
     const button = page.getByRole('button', { name: 'Try again' })
     button.element().focus()

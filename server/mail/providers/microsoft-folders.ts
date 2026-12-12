@@ -1,14 +1,19 @@
 import type {
-  BatchRequest,
-  BatchResponse,
-  GraphCaller,
-  GraphClient,
+  GraphAnswer,
   GraphCollection,
+  GraphPage,
+  GraphSession,
+  SdkApi,
+  SdkMailFolder,
+  SdkRequest,
 } from '../../microsoft/types'
+import {
+  createMailFolderCollectionResponseFromDiscriminatorValue,
+  createMailFolderFromDiscriminatorValue,
+} from '@microsoft/msgraph-sdk/models/index.js'
 import MailError from '../mail-error'
 import graphClient from '../../microsoft/graph-client'
 import httpStatus from '#shared/utils/http-status'
-import isRecord from '#shared/utils/is-record'
 
 /*
  * The folders of an Outlook mailbox, for the Microsoft mail adapter: the ids of well-known
@@ -38,192 +43,128 @@ const SKIPPED_FOLDERS = [
 /** The parent of the top-level folders, by its well-known name. */
 const ROOT = 'msgfolderroot'
 /** Folder ids in the form of message ids (immutable), as a message's `parentFolderId` is compared with them. */
-const HEADERS = { Prefer: 'IdType="ImmutableId"' }
+const HEADERS = graphClient.prefer('IdType="ImmutableId"')
 const FOLDER_FIELDS = ['id', 'childFolderCount', 'unreadItemCount']
 /** Folders per page; Graph's default is 10. */
 const FOLDER_PAGE = 100
 const SEARCH_FOLDER = '#microsoft.graph.mailSearchFolder'
 
-interface MailFolder {
+interface Folder {
   id: string
   childFolderCount: number
   unreadItemCount: number
 }
 
-function countOf(value: unknown): number {
-  return typeof value === 'number' ? value : 0
-}
-
 /** A folder of a listing, or `undefined` for a search folder or an entry without an id. */
-function parseFolder(value: unknown): MailFolder | undefined {
-  if (!isRecord(value) || typeof value.id !== 'string' || value['@odata.type'] === SEARCH_FOLDER) {
+function parseFolder(value: SdkMailFolder): Folder | undefined {
+  if (!value.id || value.odataType === SEARCH_FOLDER) {
     return undefined
   }
   return {
     id: value.id,
-    childFolderCount: countOf(value.childFolderCount),
-    unreadItemCount: countOf(value.unreadItemCount),
+    childFolderCount: value.childFolderCount ?? 0,
+    unreadItemCount: value.unreadItemCount ?? 0,
   }
 }
 
-const FOLDERS: GraphCollection<MailFolder> = {
-  what: 'mail folders',
+const FOLDERS: GraphCollection<SdkMailFolder, Folder> = {
+  page: createMailFolderCollectionResponseFromDiscriminatorValue,
   headers: HEADERS,
-  parse: body =>
-    graphClient
-      .values(body)
-      .map(entry => parseFolder(entry))
-      .filter(folder => folder !== undefined),
-  // Up to 5,000 child folders of one folder
-  maxPages: 50,
+  parse: parseFolder,
 }
 
-function lookupRequest(name: string): BatchRequest {
-  return {
-    id: `well-known-${name}`,
-    method: 'GET',
-    url: `/me/mailFolders/${name}?$select=id`,
-    headers: HEADERS,
+/** The requests that look up these well-known folders, for a batch that `wellKnownIds` then reads. */
+function wellKnownLookups(api: SdkApi, names: readonly string[]): SdkRequest[] {
+  return names.map(name =>
+    api.me.mailFolders
+      .byMailFolderId(name)
+      .toGetRequestInformation({ queryParameters: { select: ['id'] }, headers: HEADERS }),
+  )
+}
+
+/**
+ * The ids of the well-known folders that the mailbox has, from the answers to their lookups,
+ * in the order of `names`. A 404 is a folder the mailbox lacks (such as Archive before its
+ * first use); any other failure throws, so a skipped folder is never read by mistake.
+ */
+function wellKnownIds(names: readonly string[], answers: readonly GraphAnswer[]): Set<string> {
+  const ids = new Set<string>()
+  for (const [index, name] of names.entries()) {
+    const answer = answers[index]
+    const folder =
+      answer?.status === httpStatus.notFound
+        ? undefined
+        : answer?.read<SdkMailFolder>(createMailFolderFromDiscriminatorValue)
+    if (folder && !folder.id) {
+      throw new MailError('unavailable', `Microsoft Graph found the ${name} folder without an id`)
+    }
+    if (folder?.id) {
+      ids.add(folder.id)
+    }
   }
+  return ids
 }
 
-function childrenRequest(parentId: string, index: number): BatchRequest {
-  const parameters = graphClient.query({
-    $select: FOLDER_FIELDS.join(','),
-    $top: String(FOLDER_PAGE),
+/** The request for the first page of the child folders of a folder. */
+function childrenRequest(api: SdkApi, parentId: string): SdkRequest {
+  return api.me.mailFolders.byMailFolderId(parentId).childFolders.toGetRequestInformation({
+    queryParameters: { select: FOLDER_FIELDS, top: FOLDER_PAGE },
+    headers: HEADERS,
   })
-  return {
-    id: `children-${index}`,
-    method: 'GET',
-    url: `/me/mailFolders/${encodeURIComponent(parentId)}/childFolders?${parameters}`,
-    headers: HEADERS,
-  }
+}
+
+/** The child folders of a folder, every page of them, from the answer to its first page. */
+async function childrenOf(
+  session: GraphSession,
+  answer: GraphAnswer | undefined,
+): Promise<Folder[]> {
+  const page = answer?.read<GraphPage<SdkMailFolder>>(
+    createMailFolderCollectionResponseFromDiscriminatorValue,
+  )
+  const limit = Number.POSITIVE_INFINITY
+  const { entries } = await session.collect(page, { limit, collection: FOLDERS })
+  return entries
 }
 
 /** The ids of the folders that have folders inside them. */
-function parentIdsOf(folders: readonly MailFolder[]): string[] {
+function parentIdsOf(folders: readonly Folder[]): string[] {
   return folders.filter(folder => folder.childFolderCount > 0).map(folder => folder.id)
 }
 
-/** Creates the folder lookups of the Microsoft mail adapter, on its Graph client. */
-function createFolderFinder(graph: Pick<GraphClient, 'batch' | 'collectFrom'>) {
-  /** The ids of well-known folders found so far, by name, per account: folder ids never change. */
-  const wellKnown = new Map<string, Map<string, string>>()
-  /** The folders with unread mail, per account, and when they were found. */
-  const unreadFolders = new Map<string, { foundAt: number; ids: string[] }>()
-
-  function knownOf(accountId: string): Map<string, string> {
-    const known = wellKnown.get(accountId) ?? new Map<string, string>()
-    wellKnown.set(accountId, known)
-    return known
+/**
+ * Every folder below the root that is not skipped, nor inside a skipped one. The first batch
+ * also looks up the skipped folders.
+ */
+async function walk(session: GraphSession): Promise<Folder[]> {
+  const { api } = session
+  const first = await session.batch([
+    ...wellKnownLookups(api, SKIPPED_FOLDERS),
+    childrenRequest(api, ROOT),
+  ])
+  const skipped = wellKnownIds(SKIPPED_FOLDERS, first)
+  const top = await childrenOf(session, first.at(-1))
+  let level = top.filter(folder => !skipped.has(folder.id))
+  const found = [...level]
+  let parentIds = parentIdsOf(level)
+  while (parentIds.length > 0) {
+    // Each level names the parents of the next one
+    // eslint-disable-next-line eslint/no-await-in-loop
+    const answers = await session.batch(parentIds.map(id => childrenRequest(api, id)))
+    // eslint-disable-next-line eslint/no-await-in-loop
+    const children = await Promise.all(answers.map(answer => childrenOf(session, answer)))
+    level = children.flat().filter(folder => !skipped.has(folder.id))
+    found.push(...level)
+    parentIds = parentIdsOf(level)
   }
-
-  /** The requests that look up those of these well-known folders not known yet, for a batch that `wellKnownIds` then reads. */
-  function lookups(accountId: string, names: readonly string[]): BatchRequest[] {
-    const known = knownOf(accountId)
-    return names.filter(name => !known.has(name)).map(name => lookupRequest(name))
-  }
-
-  /**
-   * The ids of these well-known folders: those known, and those `lookups` asked for in the
-   * batch that answered `responses`. A folder the mailbox lacks (404, such as Archive
-   * before its first use) is left out and looked up again next time; any other failure throws.
-   */
-  function wellKnownIds(
-    accountId: string,
-    names: readonly string[],
-    responses: ReadonlyMap<string, BatchResponse>,
-  ): ReadonlySet<string> {
-    const known = knownOf(accountId)
-    for (const name of names.filter(entry => !known.has(entry))) {
-      const response = responses.get(`well-known-${name}`)
-      if (response?.status === httpStatus.notFound) {
-        continue
-      }
-      const what = `find the ${name} folder`
-      const { body } = graphClient.assertSucceeded(response, what)
-      if (!isRecord(body) || typeof body.id !== 'string') {
-        throw new MailError('unavailable', `Microsoft Graph could not ${what} (no id)`)
-      }
-      known.set(name, body.id)
-    }
-    return new Set(names.flatMap(name => known.get(name) ?? []))
-  }
-
-  /** The child folders of these parents, every page of them, but the skipped ones. */
-  async function childrenOf(
-    caller: GraphCaller,
-    parentIds: readonly string[],
-    {
-      responses,
-      skipped,
-    }: { responses: ReadonlyMap<string, BatchResponse>; skipped: ReadonlySet<string> },
-  ): Promise<MailFolder[]> {
-    const pages = await Promise.all(
-      parentIds.map(async (_, index) => {
-        const { body } = graphClient.assertSucceeded(
-          responses.get(`children-${index}`),
-          'list mail folders',
-        )
-        const limit = Number.POSITIVE_INFINITY
-        const { entries } = await graph.collectFrom(caller, body, { limit, collection: FOLDERS })
-        return entries
-      }),
-    )
-    return pages.flat().filter(folder => !skipped.has(folder.id))
-  }
-
-  /**
-   * Every folder below the root that is not skipped. The first batch also looks up the
-   * skipped folders not known yet, so they are left out from the top level on.
-   */
-  async function walk(caller: GraphCaller): Promise<MailFolder[]> {
-    const { accountId } = caller
-    const first = await graph.batch(caller, [
-      ...lookups(accountId, SKIPPED_FOLDERS),
-      childrenRequest(ROOT, 0),
-    ])
-    const skipped = wellKnownIds(accountId, SKIPPED_FOLDERS, first)
-    let level = await childrenOf(caller, [ROOT], { responses: first, skipped })
-    const found = [...level]
-    let parentIds = parentIdsOf(level)
-    while (parentIds.length > 0) {
-      // Each level names the parents of the next one
-      // eslint-disable-next-line eslint/no-await-in-loop
-      const responses = await graph.batch(
-        caller,
-        parentIds.map((id, index) => childrenRequest(id, index)),
-      )
-      // eslint-disable-next-line eslint/no-await-in-loop
-      level = await childrenOf(caller, parentIds, { responses, skipped })
-      found.push(...level)
-      parentIds = parentIdsOf(level)
-    }
-    return found
-  }
-
-  /**
-   * The ids of the folders with unread mail that waits on the owner. Found anew unless the
-   * last lookup for the account is younger than `maxAgeMs`; only a lookup that succeeded is kept.
-   */
-  async function unreadFolderIds(
-    caller: GraphCaller,
-    { maxAgeMs }: { maxAgeMs: number },
-  ): Promise<string[]> {
-    const cached = unreadFolders.get(caller.accountId)
-    if (cached && Date.now() - cached.foundAt < maxAgeMs) {
-      return cached.ids
-    }
-    const foundAt = Date.now()
-    const walked = await walk(caller)
-    const ids = walked.filter(folder => folder.unreadItemCount > 0).map(folder => folder.id)
-    unreadFolders.set(caller.accountId, { foundAt, ids })
-    return ids
-  }
-
-  return { lookups, wellKnownIds, unreadFolderIds }
+  return found
 }
 
-const microsoftFolders = { create: createFolderFinder }
+/** The ids of the folders with unread mail that waits on the owner. */
+async function unreadFolderIds(session: GraphSession): Promise<string[]> {
+  const walked = await walk(session)
+  return walked.filter(folder => folder.unreadItemCount > 0).map(folder => folder.id)
+}
+
+const microsoftFolders = { wellKnownLookups, wellKnownIds, unreadFolderIds }
 
 export default microsoftFolders

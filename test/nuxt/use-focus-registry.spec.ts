@@ -54,18 +54,25 @@ function useFocusRegistryStub(): ReturnType<typeof useFocusRegistry<Key>> {
 describe('focus registry', () => {
   it('focuses an element, a component through its `focus`, or a component’s root', async () => {
     expect.hasAssertions()
+
     const { focus } = await withRegistry()
 
     focus('element')
+
     await expect.element(page.getByRole('button', { name: 'Element' })).toHaveFocus()
+
     focus('exposed')
+
     await expect.element(page.getByRole('button', { name: 'Inside' })).toHaveFocus()
+
     focus('root')
+
     await expect.element(page.getByRole('button', { name: 'Root' })).toHaveFocus()
   })
 
   it('forgets what unmounted', async () => {
     expect.hasAssertions()
+
     const { focus, showRoot } = await withRegistry()
     focus('element')
 

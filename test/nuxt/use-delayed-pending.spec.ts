@@ -38,6 +38,7 @@ async function withPending(): Promise<{
 describe('delayed pending', () => {
   it('shows the spinner only once the wait is noticeable, until it is done', async () => {
     expect.hasAssertions()
+
     const { busy, showPending } = await withPending()
 
     busy.value = true
@@ -56,6 +57,7 @@ describe('delayed pending', () => {
 
   it('shows no spinner for a quick answer, also not after the delay', async () => {
     expect.hasAssertions()
+
     const { busy, showPending } = await withPending()
 
     busy.value = true
@@ -68,6 +70,7 @@ describe('delayed pending', () => {
 
   it('waits the full delay again for the next wait', async () => {
     expect.hasAssertions()
+
     const { busy, showPending } = await withPending()
 
     busy.value = true
@@ -81,6 +84,7 @@ describe('delayed pending', () => {
 
   it('stops waiting when the component unmounts', async () => {
     expect.hasAssertions()
+
     const { busy, showPending, unmount } = await withPending()
 
     busy.value = true

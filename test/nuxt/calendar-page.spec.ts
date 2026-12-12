@@ -103,8 +103,10 @@ describe('calendar page', () => {
         expect.stringMatching(/18:00 – 20:00 Build night · Robotics Club/),
       ])
       expect(api.requests.weeks).toStrictEqual([instantsOf(calendarBuilders.monday)])
+
       // After the week: both would wait in the same mailbox queue otherwise
       await vi.waitFor(() => expect(api.requests.syncs).toBe(1))
+
       await expect.element(page.getByText('More suggestions in later weeks.')).toBeVisible()
     })
   })
@@ -184,7 +186,9 @@ describe('calendar page', () => {
 
     await withCalendar(async api => {
       await expect.element(suggestionRow('Rehearsal')).toHaveAttribute('aria-current', 'true')
+
       await userEvent.keyboard('n')
+
       await expect.element(page.getByText('Not for me: Rehearsal')).toBeVisible()
       await expect.element(suggestionRow('Rehearsal')).not.toBeInTheDocument()
       await expect.element(suggestionRow('Optics talk')).toHaveAttribute('aria-current', 'true')
@@ -207,7 +211,9 @@ describe('calendar page', () => {
     await withCalendar(async api => {
       await suggestionRow('Build night').click()
       await userEvent.keyboard('a')
+
       await expect.element(page.getByText('Accepted: Build night')).toBeVisible()
+
       await page.getByRole('button', { name: 'Undo' }).click()
 
       await expect.poll(() => api.requests.undos).toStrictEqual(['decision-1'])
@@ -221,11 +227,13 @@ describe('calendar page', () => {
 
   it('keeps the suggestion when the decision fails, and says so', async () => {
     expect.hasAssertions()
+
     vi.spyOn(console, 'error').mockReturnValue()
 
     await withCalendar(
       async () => {
         await expect.element(suggestionRow('Rehearsal')).toHaveAttribute('aria-current', 'true')
+
         await userEvent.keyboard('a')
 
         await expect.element(page.getByText("Couldn't accept this. Try again.")).toBeVisible()
@@ -241,6 +249,7 @@ describe('calendar page', () => {
 
   it('says when trying to undo failed', async () => {
     expect.hasAssertions()
+
     vi.spyOn(console, 'error').mockReturnValue()
 
     await withCalendar(async api => {
@@ -258,6 +267,7 @@ describe('calendar page', () => {
 
     await withCalendar(async api => {
       await expect.element(heading()).toHaveTextContent('16 – 22 November 2026')
+
       await userEvent.keyboard('{ArrowRight}')
 
       await expect.element(heading()).toHaveTextContent('23 – 29 November 2026')
@@ -269,7 +279,9 @@ describe('calendar page', () => {
 
       await expect.element(heading()).toHaveTextContent('16 – 22 November 2026')
       expect(useRoute().query.week).toBeUndefined()
+
       await userEvent.keyboard('{ArrowLeft}')
+
       await expect.element(heading()).toHaveTextContent('9 – 15 November 2026')
       expect(api.requests.weeks.map(range => range.from)).toStrictEqual([
         instantsOf(calendarBuilders.monday).from,
@@ -286,7 +298,9 @@ describe('calendar page', () => {
     await withCalendar(
       async api => {
         await expect.element(heading()).toHaveTextContent('23 – 29 November 2026')
+
         await vi.waitFor(() => expect(useRoute().query.week).toBe(NEXT_MONDAY))
+
         expect(api.requests.weeks).toStrictEqual([instantsOf(NEXT_MONDAY)])
       },
       { route: '/calendar?week=2026-11-26' },
@@ -295,11 +309,13 @@ describe('calendar page', () => {
 
   it('names unreachable calendars, and offers to try again when none answered', async () => {
     expect.hasAssertions()
+
     const tried = { again: false }
 
     await withCalendar(
       async () => {
         await expect.element(page.getByText("Couldn't reach your other calendars.")).toBeVisible()
+
         tried.again = true
         await page.getByRole('button', { name: 'Try again' }).click()
 
@@ -329,6 +345,7 @@ describe('calendar page', () => {
           .element(page.getByText('Removed from your calendar: Weekly sync'))
           .toBeVisible()
         await expect.element(page.getByText('Cancelled in Robotics Club.')).toBeVisible()
+
         await vi.waitFor(() => expect(api.requests.weeks).toHaveLength(2))
       },
       {
@@ -350,7 +367,9 @@ describe('calendar page', () => {
       async api => {
         await page.getByRole('button', { name: 'Choose calendars' }).click()
         const picker = page.getByRole('dialog', { name: 'Calendars' })
+
         await expect.element(picker.getByText('Calendar', { exact: true })).toBeVisible()
+
         await picker.getByRole('checkbox', { name: 'Choir' }).click()
 
         await vi.waitFor(() =>
@@ -360,6 +379,7 @@ describe('calendar page', () => {
         )
         await vi.waitFor(() => expect(api.requests.weeks).toHaveLength(2))
         await picker.getByRole('button', { name: 'Done' }).click()
+
         await expect.element(page.getByRole('dialog')).not.toBeInTheDocument()
       },
       {
@@ -375,9 +395,12 @@ describe('calendar page', () => {
 
     await withCalendar(async api => {
       await expect.element(suggestionRow('Rehearsal')).toHaveAttribute('aria-current', 'true')
+
       await page.getByRole('button', { name: 'Account: Mara Lindqvist' }).click()
       await page.getByRole('menuitem', { name: 'Calendars…' }).click()
+
       await expect.element(page.getByRole('dialog', { name: 'Calendars' })).toBeVisible()
+
       await userEvent.keyboard('a')
       await userEvent.keyboard('{ArrowRight}')
       await userEvent.keyboard('{Escape}')
@@ -390,11 +413,13 @@ describe('calendar page', () => {
 
   it('offers to try again when the week did not load', async () => {
     expect.hasAssertions()
+
     vi.spyOn(console, 'error').mockReturnValue()
 
     await withCalendar(
       async api => {
         await expect.element(heading()).toHaveTextContent("Your calendar didn't load.")
+
         api.week.answer = () => storyWeek()
         await page.getByRole('button', { name: 'Try again' }).click()
 
@@ -414,8 +439,10 @@ describe('calendar page', () => {
     await withCalendar(
       async api => {
         const bar = page.getByRole('region', { name: 'Suggestion' })
+
         await expect.element(bar.getByText('Rehearsal', { exact: true })).toBeVisible()
         await expect.element(bar.getByText(/Wed 19:00 – 21:00/)).toBeVisible()
+
         await bar.getByRole('button', { name: 'Not for me: Rehearsal' }).click()
 
         await expect.element(bar.getByText('Optics talk', { exact: true })).toBeVisible()
@@ -428,6 +455,7 @@ describe('calendar page', () => {
 
   it('asks to allow calendar access when Linelo has none, through the sign-in with Microsoft', async () => {
     expect.hasAssertions()
+
     // Leaving for Microsoft fails here, which keeps the test on the page
     const start = vi.fn<typeof microsoftSignIn.start>().mockRejectedValue(new Error('Network down'))
 
@@ -436,6 +464,7 @@ describe('calendar page', () => {
         await expect
           .element(heading())
           .toHaveTextContent("Linelo doesn't have access to your calendar.")
+
         await page.getByRole('button', { name: 'Allow calendar access' }).click()
 
         await expect.element(page.getByText("That didn't work. Try again.")).toBeVisible()
@@ -478,16 +507,20 @@ describe('calendar page', () => {
 
   it('lets a suggestion decided in another tab go quietly, and fetches the week again', async () => {
     expect.hasAssertions()
+
     vi.spyOn(console, 'error').mockReturnValue()
 
     await withCalendar(
       async api => {
         await expect.element(suggestionRow('Rehearsal')).toHaveAttribute('aria-current', 'true')
+
         await userEvent.keyboard('a')
 
         await expect.element(suggestionRow('Rehearsal')).not.toBeInTheDocument()
         await expect.element(suggestionRow('Optics talk')).toHaveAttribute('aria-current', 'true')
+
         await vi.waitFor(() => expect(api.requests.weeks).toHaveLength(2))
+
         expect(page.getByText("Couldn't accept this. Try again.").elements()).toStrictEqual([])
       },
       {
@@ -517,6 +550,7 @@ describe('calendar page', () => {
     await withCalendar(
       async api => {
         await expect.element(suggestionRow('Rehearsal')).toHaveAttribute('aria-current', 'true')
+
         await userEvent.keyboard('a')
 
         await expect.element(page.getByText('Accepted: Rehearsal')).toBeVisible()
@@ -556,8 +590,11 @@ describe('calendar page', () => {
     await withCalendar(async () => {
       // The shortcut needs the week, which loads after the page renders
       await expect.element(suggestionRow('Rehearsal')).toHaveAttribute('aria-current', 'true')
+
       await userEvent.keyboard('n')
+
       await expect.element(page.getByText('Not for me: Rehearsal')).toBeVisible()
+
       await userEvent.keyboard('{Escape}')
 
       await expect.element(page.getByRole('button', { name: 'Undo' })).toBeVisible()
@@ -566,18 +603,22 @@ describe('calendar page', () => {
 
   it('says when trying again failed too, and keeps the failed state in place while it tries', async () => {
     expect.hasAssertions()
+
     vi.spyOn(console, 'error').mockReturnValue()
 
     await withCalendar(
       async api => {
         const tryAgain = page.getByRole('button', { name: 'Try again' })
+
         await expect.element(heading()).toHaveTextContent("Your calendar didn't load.")
+
         const gate = Promise.withResolvers<Response>()
         api.week.answer = () => gate.promise
         await tryAgain.click()
 
         // Still the failed state while trying, not the skeleton of the week
         await expect.element(heading()).toHaveTextContent("Your calendar didn't load.")
+
         gate.resolve(fakeCalendar.unavailableResponse())
 
         await expect.element(page.getByText("Still can't reach your calendar.")).toBeVisible()
@@ -622,7 +663,9 @@ describe('calendar page', () => {
 
     await withCalendar(async () => {
       const next = page.getByRole('button', { name: 'Next week' })
+
       await expect.element(heading()).toHaveTextContent('16 – 22 November 2026')
+
       await next.click()
 
       await expect.element(heading()).toHaveTextContent('23 – 29 November 2026')
@@ -655,6 +698,7 @@ describe('calendar page', () => {
 
   it('does not sync when the week did not load, or Linelo has no calendar access', async () => {
     expect.hasAssertions()
+
     vi.spyOn(console, 'error').mockReturnValue()
 
     for (const answer of [fakeCalendar.unavailableResponse, fakeCalendar.consentResponse]) {
@@ -683,6 +727,7 @@ describe('calendar page', () => {
     await withCalendar(
       async () => {
         const bar = page.getByRole('region', { name: 'Suggestion' })
+
         await expect.element(suggestionRow('Rehearsal')).toHaveAttribute('aria-current', 'true')
 
         expect(suggestionRow('Rehearsal').element().textContent?.replaceAll(/\s+/g, ' ')).toContain(

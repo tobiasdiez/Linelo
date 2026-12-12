@@ -111,7 +111,7 @@ function useInboxQueue(): InboxQueueApi {
   /** The queue from the server; in the browser after any other request to the mailbox. */
   function fetchInbox(limit: number, { start = false } = {}): Promise<InboxResponse> {
     const query = start ? { limit, start: 1 } : { limit }
-    return sync.exclusive(() => requestFetch<InboxResponse>('/api/inbox', { query }))
+    return sync.exclusive(() => requestFetch('/api/inbox', { query }))
   }
 
   function showQueue(items: readonly QueueItem[]): void {

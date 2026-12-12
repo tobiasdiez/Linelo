@@ -235,9 +235,11 @@ describe('inbox queue', () => {
 
     // The session ended: the action leaves for sign-in, which clears the queue
     await expect(queue.resolve({ kind: 'handled' })).resolves.toBeUndefined()
+
     gate.resolve(items)
 
     const refilled = await refilling
+
     expect({ refilled, current: queue.current.value }).toStrictEqual({
       refilled: false,
       current: undefined,

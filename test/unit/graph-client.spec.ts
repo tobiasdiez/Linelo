@@ -1,301 +1,436 @@
+import type { GraphCollection, GraphRefusal, SdkEvent, SdkMessage } from '#server/microsoft/types'
+import {
+  createEventFromDiscriminatorValue,
+  createMessageCollectionResponseFromDiscriminatorValue,
+  createMessageFromDiscriminatorValue,
+  serializePatternedRecurrence,
+} from '@microsoft/msgraph-sdk/models/index.js'
 import { describe, expect, it, vi } from 'vite-plus/test'
-import type { GraphRefusal } from '#server/microsoft/types'
 import MailError from '#server/mail/mail-error'
 import fakeGraphs from './fake-graph'
 import graphClient from '#server/microsoft/graph-client'
 import httpStatus from '#shared/utils/http-status'
-import providerAuth from '#server/mail/provider-auth'
+import mailFakes from './mail-fakes'
 
 const GRAPH = fakeGraphs.url
-const BATCH_LIMIT = 20
-const caller = { accountId: 'account-1', token: 'token' }
+/** Graph's limit of requests per JSON batch. */
+const BATCH_SIZE = 20
+const { connection } = mailFakes
+const { withSession } = graphClient
 
-function urlOf(input: Parameters<typeof globalThis.fetch>[0]): string {
-  return input instanceof Request ? input.url : input.toString()
+/** A collection of messages, for the client's paging. */
+const MESSAGES: GraphCollection<SdkMessage, string> = {
+  page: createMessageCollectionResponseFromDiscriminatorValue,
+  headers: graphClient.prefer('IdType="ImmutableId"'),
+  parse: message => message.id ?? undefined,
 }
 
-/** A collection of two pages: one entry and a next link, then `last`. */
-function twoPages(last: unknown) {
-  return vi.fn<typeof globalThis.fetch>(async input =>
-    new URL(urlOf(input)).searchParams.has('page')
-      ? Response.json(last)
-      : Response.json({ 'value': ['first'], '@odata.nextLink': `${GRAPH}/me/calendars?page=1` }),
+function urlOf(input: Parameters<typeof globalThis.fetch>[0]): URL {
+  return new URL(input instanceof Request ? input.url : input)
+}
+
+/** The headers of a call to `fetch`. */
+function headersOf(init: RequestInit | undefined): Headers {
+  return new Headers(init?.headers)
+}
+
+/** A `fetch` for the SDK that answers each call with the next of these, the last one again and again. */
+function answering(...answers: (() => Response)[]) {
+  return fakeGraphs.useFetch(
+    vi.fn<typeof globalThis.fetch>(async () => {
+      const answer = answers.length > 1 ? answers.shift() : answers[0]
+      return answer ? answer() : fakeGraphs.respond({ status: httpStatus.ok, body: {} })
+    }),
+  )
+}
+
+function status(code: number, body?: unknown): () => Response {
+  return () => fakeGraphs.respond({ status: code, body })
+}
+
+/** What `call` throws, `undefined` when it does not. */
+function thrownBy(call: () => unknown): unknown {
+  try {
+    call()
+  } catch (error) {
+    return error
+  }
+  return undefined
+}
+
+/** The id of the message a request names (`/me/messages/{id}`). */
+function messageIdOf(url: URL): string | undefined {
+  return url.pathname.split('/').at(-1)
+}
+
+/** Graph's 404 for an item, with its JSON error and its id of the request. */
+function notFound(): Response {
+  return Response.json(
+    { error: { code: 'ErrorItemNotFound', message: 'Not found' } },
+    { status: httpStatus.notFound, headers: { 'request-id': 'request-7' } },
   )
 }
 
 describe('graph client', () => {
-  it('calls Graph with the token and a JSON body, and returns the parsed answer', async () => {
+  it("calls Graph through the SDK with the connection's token", async () => {
     expect.hasAssertions()
-    const fetch = vi.fn<typeof globalThis.fetch>(async () => Response.json({ id: 'event-1' }))
-    const graph = graphClient.create({ fetch })
 
-    const body = await graph.request(caller, '/me/events', {
-      method: 'POST',
-      body: { subject: 'Build night' },
-    })
+    const fetch = answering(status(httpStatus.ok, { id: 'message-1', subject: 'Vendor review' }))
 
-    expect(body).toStrictEqual({ id: 'event-1' })
-    const [url, init] = fetch.mock.calls[0] ?? []
-    expect(url).toBe(`${GRAPH}/me/events`)
-    expect(init).toMatchObject({
-      method: 'POST',
-      headers: { Authorization: 'Bearer token' },
-      body: '{"subject":"Build night"}',
-    })
-  })
-
-  it('takes an answer without a body as a success', async () => {
-    expect.hasAssertions()
-    const fetch = vi.fn<typeof globalThis.fetch>(
-      async () => new Response(undefined, { status: httpStatus.noContent }),
+    const message = await withSession(connection(), session =>
+      session.api.me.messages.byMessageId('message-1').get(),
     )
 
-    await expect(
-      graphClient.create({ fetch }).send(caller, '/me/events/1', { method: 'DELETE' }),
-    ).resolves.toStrictEqual({
-      status: httpStatus.noContent,
-      body: undefined,
-      requestId: undefined,
-    })
+    expect(message).toMatchObject({ id: 'message-1', subject: 'Vendor review' })
+
+    const [input, init] = fetch.mock.calls[0] ?? []
+
+    expect(input && urlOf(input).href).toBe(`${GRAPH}/me/messages/message-1`)
+    expect(headersOf(init).get('Authorization')).toBe('Bearer stored-token')
   })
 
-  it('leaves other statuses to the caller, and reports them from request as unavailable', async () => {
+  it('sends a header of several preferences as one value', async () => {
     expect.hasAssertions()
-    const fetch = vi.fn<typeof globalThis.fetch>(
-      async () =>
-        new Response('{"error":{"code":"ErrorItemNotFound","message":"No such calendar."}}', {
-          status: httpStatus.notFound,
-          headers: { 'request-id': 'request-7' },
+
+    const fetch = answering(status(httpStatus.ok, { value: [] }))
+
+    await withSession(connection(), session =>
+      session.api.me.messages.get({
+        headers: graphClient.prefer('IdType="ImmutableId"', 'outlook.body-content-type="text"'),
+      }),
+    )
+
+    expect(headersOf(fetch.mock.calls[0]?.[1]).get('Prefer')).toBe(
+      'IdType="ImmutableId", outlook.body-content-type="text"',
+    )
+  })
+
+  it('collects entries across pages up to the limit, and says whether Graph has more', async () => {
+    expect.hasAssertions()
+
+    const fetch = fakeGraphs.useFetch(
+      vi.fn<typeof globalThis.fetch>(async input => {
+        const page = Number(urlOf(input).searchParams.get('page') ?? 0)
+        return Response.json({
+          value: [{ id: `message-${page}` }, { subject: 'No id, skipped' }],
+          ...(page < 2 ? { '@odata.nextLink': `${GRAPH}/me/messages?page=${page + 1}` } : {}),
+        })
+      }),
+    )
+
+    const [some, all] = await Promise.all(
+      [2, Number.POSITIVE_INFINITY].map(limit =>
+        withSession(connection(), async session => {
+          const first = await session.api.me.messages.get()
+          return session.collect(first, { limit, collection: MESSAGES })
         }),
+      ),
     )
-    const graph = graphClient.create({ fetch })
 
-    await expect(graph.send(caller, '/me/calendars')).resolves.toStrictEqual({
+    expect(some).toStrictEqual({ entries: ['message-0', 'message-1'], more: true })
+    expect(all).toStrictEqual({ entries: ['message-0', 'message-1', 'message-2'], more: false })
+    // Each next page asks for what the collection prefers
+    expect(
+      fetch.mock.calls
+        .filter(([input]) => urlOf(input).searchParams.has('page'))
+        .map(([, init]) => headersOf(init).get('Prefer')),
+    ).toContain('IdType="ImmutableId"')
+  })
+
+  it('does not send the token to a host other than Graph', async () => {
+    expect.hasAssertions()
+
+    const fetch = fakeGraphs.useFetch(
+      vi.fn<typeof globalThis.fetch>(async input =>
+        urlOf(input).host === 'graph.microsoft.com'
+          ? Response.json({ 'value': [], '@odata.nextLink': 'https://example.org/stolen' })
+          : Response.json({ value: [{ id: 'elsewhere' }] }),
+      ),
+    )
+
+    await withSession(connection(), async session => {
+      const first = await session.api.me.messages.get()
+      return session.collect(first, { limit: 1, collection: MESSAGES })
+    })
+
+    expect(
+      fetch.mock.calls.map(([input, init]) => [
+        urlOf(input).host,
+        headersOf(init).has('Authorization'),
+      ]),
+    ).toStrictEqual([
+      ['graph.microsoft.com', true],
+      ['example.org', false],
+    ])
+  })
+
+  it('tries a throttled call again as Graph says, and a send only when Graph did not process it', async () => {
+    expect.hasAssertions()
+
+    function reply(): Promise<void> {
+      return withSession(connection(), session =>
+        session.api.me.messages
+          .byMessageId('message-1')
+          .reply.post({ comment: 'Thanks' }, { options: graphClient.retryOnlyUnprocessed }),
+      )
+    }
+
+    const throttled = answering(status(httpStatus.tooManyRequests), status(httpStatus.ok, {}))
+    await withSession(connection(), session => session.api.me.messages.get())
+    const busy = answering(status(httpStatus.serviceUnavailable), status(httpStatus.accepted))
+    await reply()
+    const timedOut = answering(status(httpStatus.gatewayTimeout), status(httpStatus.accepted))
+
+    await expect(reply()).rejects.toMatchObject({ kind: 'unavailable' })
+
+    expect([throttled, busy, timedOut].map(fetch => fetch.mock.calls.length)).toStrictEqual([
+      2, 2, 1,
+    ])
+  })
+
+  it('reports what Graph said, as unavailable unless the caller makes something else of it', async () => {
+    expect.hasAssertions()
+
+    answering(notFound)
+    const failure = vi.fn<(refusal: GraphRefusal) => Error>(
+      () => new MailError('consent', 'Missing permission'),
+    )
+    function read(options?: { failure: typeof failure }) {
+      return withSession(
+        connection(),
+        session => session.api.me.messages.byMessageId('message-1').get(),
+        options,
+      )
+    }
+
+    await expect(read()).rejects.toMatchObject({
+      kind: 'unavailable',
+      message:
+        'Microsoft Graph failed with 404 ErrorItemNotFound: Not found (request-id request-7)',
+    })
+    await expect(read({ failure })).rejects.toMatchObject({ kind: 'consent' })
+    expect(failure).toHaveBeenCalledWith({
       status: httpStatus.notFound,
-      body: { error: { code: 'ErrorItemNotFound', message: 'No such calendar.' } },
+      code: 'ErrorItemNotFound',
+      message: 'Not found',
       requestId: 'request-7',
     })
-    await expect(graph.request(caller, '/me/calendars')).rejects.toMatchObject({
-      kind: 'unavailable',
-      // What Graph said, for the server log, with its id of the request for its support
-      message:
-        'Microsoft Graph answered 404 ErrorItemNotFound: No such calendar. (request-id request-7)',
-    })
   })
 
-  it('reports a refusal without a readable error too', async () => {
+  it('reports no status when no answer came, or one the SDK cannot read', async () => {
     expect.hasAssertions()
-    const fetch = vi.fn<typeof globalThis.fetch>(
-      async () => new Response('<html>Throttled</html>', { status: httpStatus.tooManyRequests }),
-    )
 
-    await expect(graphClient.create({ fetch }).request(caller, '/me')).rejects.toMatchObject({
-      kind: 'unavailable',
-      message: 'Microsoft Graph answered 429 (no code) (request-id unknown)',
-    })
-  })
+    const statuses: (number | undefined)[] = []
+    function failure(refusal: GraphRefusal): Error {
+      statuses.push(refusal.status)
+      return new MailError('uncertain', 'Not confirmed')
+    }
+    const answers = [
+      vi.fn<typeof globalThis.fetch>().mockRejectedValue(new TypeError('fetch failed')),
+      vi.fn<typeof globalThis.fetch>(
+        async () =>
+          new Response('<html>Bad gateway</html>', {
+            status: httpStatus.badGateway,
+            headers: { 'Content-Type': 'text/html' },
+          }),
+      ),
+    ]
 
-  it('throws what the caller asks for on a failed status, from request and list', async () => {
-    expect.hasAssertions()
-    const fetch = vi.fn<typeof globalThis.fetch>(
-      async () => new Response(undefined, { status: httpStatus.forbidden }),
-    )
-    const graph = graphClient.create({ fetch })
-    const failure = vi.fn<(status: number, refusal: GraphRefusal) => Error>(
-      status => new MailError('consent', `Refused (${status})`),
-    )
+    for (const fetch of answers) {
+      fakeGraphs.useFetch(fetch)
 
-    await expect(graph.request(caller, '/me/calendars', { failure })).rejects.toMatchObject({
-      kind: 'consent',
-    })
-    await expect(graph.list(caller, '/me/calendars', { failure })).rejects.toMatchObject({
-      kind: 'consent',
-    })
-    const refusal = { code: undefined, message: undefined, requestId: undefined }
-    expect(failure.mock.calls).toStrictEqual([
-      [httpStatus.forbidden, refusal],
-      [httpStatus.forbidden, refusal],
-    ])
-    // Not passed on to fetch
-    expect(fetch.mock.calls[0]?.[1]).not.toHaveProperty('failure')
-  })
-
-  it('throws for a refused token, so the adapter refreshes it', async () => {
-    expect.hasAssertions()
-    const fetch = vi.fn<typeof globalThis.fetch>(
-      async () => new Response(undefined, { status: httpStatus.unauthorized }),
-    )
-
-    await expect(graphClient.create({ fetch }).send(caller, '/me')).rejects.toBeInstanceOf(
-      providerAuth.UnauthorizedError,
-    )
-  })
-
-  it('gives up after the timeout', async () => {
-    expect.hasAssertions()
-    const fetch = vi.fn<typeof globalThis.fetch>(
-      (_, init) =>
-        new Promise((_resolve, reject) => {
-          init?.signal?.addEventListener('abort', () => {
-            reject(init.signal?.reason)
-          })
-        }),
-    )
-
-    const failure = graphClient.create({ fetch, timeoutMs: 5 }).request(caller, '/me')
-
-    await expect(failure).rejects.toBeInstanceOf(MailError)
-    await expect(failure).rejects.toMatchObject({ kind: 'unavailable' })
-  })
-
-  it('reports a send that got no answer as unconfirmed: Graph may have sent the mail', async () => {
-    expect.hasAssertions()
-    const unreachable = vi
-      .fn<typeof globalThis.fetch>()
-      .mockRejectedValue(new TypeError('fetch failed'))
-    const send = { method: 'POST', sendsMail: true }
-
-    await expect(
-      graphClient.create({ fetch: unreachable }).request(caller, '/me/messages/1/reply', send),
-    ).rejects.toMatchObject({ kind: 'uncertain', message: 'Microsoft Graph did not answer' })
-    await expect(
-      graphClient.create({ fetch: unreachable }).request(caller, '/me/messages/1'),
-    ).rejects.toMatchObject({ kind: 'unavailable' })
-  })
-
-  it('does not read the body of an accepted send, and reads it for anything else', async () => {
-    expect.hasAssertions()
-    const fetch = vi.fn<typeof globalThis.fetch>(
-      async () => new Response('<html>', { status: httpStatus.accepted }),
-    )
-    const graph = graphClient.create({ fetch })
-
-    await expect(
-      graph.request(caller, '/me/messages/1/reply', { method: 'POST', sendsMail: true }),
-    ).resolves.toBeUndefined()
-    await expect(graph.request(caller, '/me/messages/1')).rejects.toMatchObject({
-      kind: 'unavailable',
-      message: 'Microsoft Graph answered 202 without JSON',
-    })
-  })
-
-  it('splits requests into batches of 20 and returns every response by id', async () => {
-    expect.hasAssertions()
-    const graph = fakeGraphs.graph(() => ({ status: httpStatus.noContent }))
-    const requests = Array.from({ length: 21 }, (_, index) => ({
-      id: `request-${index}`,
-      method: 'DELETE' as const,
-      url: `/me/events/${index}`,
-      headers: {},
-    }))
-
-    const responses = await graphClient.create({ fetch: graph.fetch }).batch(caller, requests)
-
-    expect(graph.batches().map(batch => batch.length)).toStrictEqual([BATCH_LIMIT, 1])
-    expect(graph.batches()[1]?.[0]).toMatchObject({
-      method: 'DELETE',
-      url: new URL(`${GRAPH}/me/events/20`),
-    })
-    expect(responses.size).toBe(requests.length)
-    expect(responses.get('request-20')).toStrictEqual({
-      id: 'request-20',
-      status: httpStatus.noContent,
-      body: undefined,
-    })
-  })
-
-  it('follows nextLink up to the page cap', async () => {
-    expect.hasAssertions()
-    const fetch = vi.fn<typeof globalThis.fetch>(async input => {
-      const page = Number(new URL(urlOf(input)).searchParams.get('page') ?? '0')
-      return Response.json({
-        'value': [`entry-${page}`],
-        '@odata.nextLink': `${GRAPH}/me/calendars?page=${page + 1}`,
-      })
-    })
-
-    const entries = await graphClient.create({ fetch }).list(caller, '/me/calendars', {
-      maxPages: 3,
-    })
-
-    expect(entries).toStrictEqual(['entry-0', 'entry-1', 'entry-2'])
-    expect(fetch.mock.calls.map(([input]) => urlOf(input))).toStrictEqual([
-      `${GRAPH}/me/calendars`,
-      `${GRAPH}/me/calendars?page=1`,
-      `${GRAPH}/me/calendars?page=2`,
-    ])
-  })
-
-  it('collects entries across pages up to the limit, and fails on any page that is not a list', async () => {
-    expect.hasAssertions()
-    const collection = {
-      what: 'calendars',
-      parse: (body: unknown) => graphClient.values(body).map(String),
+      // eslint-disable-next-line eslint/no-await-in-loop
+      await expect(
+        withSession(connection(), session => session.api.me.messages.get(), { failure }),
+      ).rejects.toMatchObject({ kind: 'uncertain' })
     }
 
+    expect(statuses).toStrictEqual([undefined, undefined])
+  })
+
+  it('refreshes a refused token once, then asks to sign in again', async () => {
+    expect.hasAssertions()
+
+    const fetch = answering(
+      status(httpStatus.unauthorized, { error: { code: 'InvalidAuthenticationToken' } }),
+    )
+
     await expect(
-      graphClient
-        .create({ fetch: twoPages({ value: ['second', 'third'] }) })
-        .collect(caller, '/me/calendars', { limit: 2, collection }),
-    ).resolves.toStrictEqual({ entries: ['first', 'second'], more: false })
-    // A later page without a list is not the end of the collection
+      withSession(connection(), session => session.api.me.messages.get()),
+    ).rejects.toMatchObject({ kind: 'reconnect' })
+    expect(fetch.mock.calls.map(([, init]) => headersOf(init).get('Authorization'))).toStrictEqual([
+      'Bearer stored-token',
+      'Bearer refreshed-token',
+    ])
+  })
+
+  it('sends requests in JSON batches of 20, each with its headers and body, and answers them in order', async () => {
+    expect.hasAssertions()
+
+    const graph = fakeGraphs.graph(request => ({
+      status: httpStatus.ok,
+      body: { id: messageIdOf(request.url), isRead: true },
+    }))
+    const ids = Array.from({ length: BATCH_SIZE + 1 }, (_, index) => `message-${index}`)
+
+    const read = await withSession(connection(), async session => {
+      const answers = await session.batch(
+        ids.map(id =>
+          session.api.me.messages
+            .byMessageId(id)
+            .toPatchRequestInformation({ isRead: true }, { headers: MESSAGES.headers }),
+        ),
+      )
+      return answers.map(answer => answer.read<SdkMessage>(createMessageFromDiscriminatorValue))
+    })
+
+    expect(read.map(message => message?.id)).toStrictEqual(ids)
+    expect(graph.batches.map(batch => batch.length)).toStrictEqual([BATCH_SIZE, 1])
+    expect(graph.calls[0]).toMatchObject({
+      method: 'PATCH',
+      url: new URL(`${GRAPH}/me/messages/message-0`),
+      headers: {
+        'Authorization': 'Bearer stored-token',
+        'Content-Type': 'application/json',
+        'Prefer': 'IdType="ImmutableId"',
+      },
+      body: { isRead: true },
+    })
+  })
+
+  it('reads a refusal inside a batch as the SDK reads one of a call on its own', async () => {
+    expect.hasAssertions()
+
+    fakeGraphs.graph(request =>
+      messageIdOf(request.url) === 'gone'
+        ? {
+            status: httpStatus.notFound,
+            body: { error: { code: 'ErrorItemNotFound', message: 'Not found' } },
+          }
+        : { status: httpStatus.ok, body: { id: messageIdOf(request.url) } },
+    )
+    function read(...ids: string[]) {
+      return withSession(connection(), async session => {
+        const answers = await session.batch(
+          ids.map(id => session.api.me.messages.byMessageId(id).toGetRequestInformation()),
+        )
+        return answers.map(answer => ({
+          status: answer.status,
+          refused: graphClient.statusOf(
+            thrownBy(() => answer.read<SdkMessage>(createMessageFromDiscriminatorValue)),
+          ),
+        }))
+      })
+    }
+
+    await expect(read('message-1', 'gone')).resolves.toStrictEqual([
+      { status: httpStatus.ok, refused: undefined },
+      { status: httpStatus.notFound, refused: httpStatus.notFound },
+    ])
     await expect(
-      graphClient
-        .create({ fetch: twoPages({ error: 'none' }) })
-        .collect(caller, '/me/calendars', { limit: 2, collection }),
+      withSession(connection(), async session => {
+        const [answer] = await session.batch([
+          session.api.me.messages.byMessageId('gone').toGetRequestInformation(),
+        ])
+        return answer?.read<SdkMessage>(createMessageFromDiscriminatorValue)
+      }),
     ).rejects.toMatchObject({
       kind: 'unavailable',
-      message: 'Microsoft Graph listed calendars without a `value` list',
+      message: 'Microsoft Graph failed with 404 ErrorItemNotFound: Not found (request-id unknown)',
     })
   })
 
-  it('reports what Graph said for a request that failed inside a batch', () => {
-    const response = {
-      id: 'request-1',
-      status: httpStatus.tooManyRequests,
-      body: { error: { code: 'ApplicationThrottled', message: 'Too many requests.' } },
+  it('tries a throttled batch again as a whole, but not a request Graph refused inside it', async () => {
+    expect.hasAssertions()
+
+    const fetch = answering(status(httpStatus.tooManyRequests), () =>
+      fakeGraphs.batchAnswer([{ id: '0' }], () => ({ status: httpStatus.serviceUnavailable })),
+    )
+
+    const answers = await withSession(connection(), session =>
+      session.batch([session.api.me.messages.toGetRequestInformation()]),
+    )
+
+    expect([fetch.mock.calls.length, answers.map(answer => answer.status)]).toStrictEqual([
+      2,
+      [httpStatus.serviceUnavailable],
+    ])
+  })
+
+  it('refreshes a token that Graph refused inside a batch, and sends the batch again', async () => {
+    expect.hasAssertions()
+
+    const graph = fakeGraphs.graph(request =>
+      request.headers.Authorization === 'Bearer stored-token'
+        ? { status: httpStatus.unauthorized }
+        : { status: httpStatus.ok, body: { id: 'message-1' } },
+    )
+
+    const message = await withSession(connection(), async session => {
+      const [answer] = await session.batch([
+        session.api.me.messages.byMessageId('message-1').toGetRequestInformation(),
+      ])
+      return answer?.read<SdkMessage>(createMessageFromDiscriminatorValue)
+    })
+
+    expect(message?.id).toBe('message-1')
+    expect(graph.calls.map(call => call.headers.Authorization)).toStrictEqual([
+      'Bearer stored-token',
+      'Bearer refreshed-token',
+    ])
+  })
+
+  it('collects several collections, their first pages in one batch', async () => {
+    expect.hasAssertions()
+
+    const graph = fakeGraphs.graph(request => {
+      const folder = /mailFolders\/(?<folder>\w+)/.exec(request.url.pathname)?.groups?.folder
+      return request.url.searchParams.has('page')
+        ? { status: httpStatus.ok, body: { value: [{ id: `${folder}-2` }] } }
+        : {
+            status: httpStatus.ok,
+            body: {
+              'value': [{ id: `${folder}-1` }],
+              '@odata.nextLink': `${GRAPH}/me/mailFolders/${folder}/messages?page=2`,
+            },
+          }
+    })
+
+    const collected = await withSession(connection(), session =>
+      session.collectEach(
+        ['inbox', 'archive'].map(folder => ({
+          folder,
+          request: session.api.me.mailFolders
+            .byMailFolderId(folder)
+            .messages.toGetRequestInformation({ headers: MESSAGES.headers }),
+        })),
+        { limit: 2, collection: MESSAGES },
+      ),
+    )
+
+    expect(collected.map(({ folder, entries, more }) => ({ folder, entries, more }))).toStrictEqual(
+      [
+        { folder: 'inbox', entries: ['inbox-1', 'inbox-2'], more: false },
+        { folder: 'archive', entries: ['archive-1', 'archive-2'], more: false },
+      ],
+    )
+    expect(graph.batches.map(batch => batch.length)).toStrictEqual([2])
+  })
+
+  it("reads the SDK's models from Graph's JSON, and writes them back as Graph's JSON", () => {
+    const recurrence = {
+      pattern: { type: 'weekly', interval: 1, daysOfWeek: ['thursday'] },
+      range: { type: 'noEnd', startDate: '2023-03-02', recurrenceTimeZone: 'UTC' },
     }
 
-    expect(() => graphClient.assertSucceeded(response, 'list calendars')).toThrow(
-      'Microsoft Graph could not list calendars: 429 ApplicationThrottled: Too many requests. (request-id unknown)',
-    )
-  })
-
-  it('does not follow a nextLink that leaves Graph', async () => {
-    expect.hasAssertions()
-    const fetch = vi.fn<typeof globalThis.fetch>(async () =>
-      Response.json({ 'value': ['only'], '@odata.nextLink': 'https://example.com/next' }),
+    const event = graphClient.fromJson<SdkEvent>(
+      { id: 'series-club', recurrence },
+      createEventFromDiscriminatorValue,
     )
 
-    await expect(
-      graphClient.create({ fetch }).list(caller, '/me/calendars'),
-    ).resolves.toStrictEqual(['only'])
-    expect(fetch).toHaveBeenCalledExactlyOnceWith(`${GRAPH}/me/calendars`, expect.anything())
-  })
-
-  // Without the serialization the second call reaches Graph first; with a broken gate the `vi.waitFor` times out
-  it('runs the calls to one mailbox one after another, and other mailboxes in parallel', async () => {
-    expect.hasAssertions()
-    const gate = Promise.withResolvers<undefined>()
-    const order: string[] = []
-    const fetch = vi.fn<typeof globalThis.fetch>(async input => {
-      const url = urlOf(input)
-      if (url.endsWith('/first')) {
-        await gate.promise
-      }
-      order.push(url.slice(GRAPH.length))
-      return Response.json({})
-    })
-    const graph = graphClient.create({ fetch })
-
-    const first = graph.request(caller, '/first')
-    const second = graph.request(caller, '/second')
-    const other = graph.request({ accountId: 'account-2', token: 'token' }, '/other')
-    await other
-    await vi.waitFor(() => expect(order).toStrictEqual(['/other']))
-    gate.resolve(undefined)
-    await Promise.all([first, second])
-
-    expect(order).toStrictEqual(['/other', '/first', '/second'])
+    expect(event.recurrence?.range?.startDate?.toString()).toBe('2023-03-02')
+    expect(
+      event.recurrence && graphClient.toJson(event.recurrence, serializePatternedRecurrence),
+    ).toStrictEqual(recurrence)
   })
 })

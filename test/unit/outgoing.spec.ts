@@ -2,8 +2,10 @@ import type { ForwardRequest, Participant, ReplyRequest } from '#shared/api/inbo
 import { describe, expect, it, vi } from 'vite-plus/test'
 import MailError from '#server/mail/mail-error'
 import emailAddress from '#shared/utils/email-address'
+import inboxSchemas from '#shared/schemas/inbox'
 import mailFakes from './mail-fakes'
 import outgoing from '#server/mail/outgoing'
+import schemaCheck from './schema-check'
 
 const lena: Participant = { name: 'Lena Hartmann', email: 'lena@northwind.co' }
 const priya: Participant = { name: 'Priya Nair', email: 'priya@northwind.co' }
@@ -48,7 +50,7 @@ describe('outgoing mail: requests', () => {
     ['at the longest', { ...replyRequest, body: 'x'.repeat(MAX_TEXT) }],
     ['to the most recipients', { ...replyRequest, cc: people(MAX_RECIPIENTS - 1) }],
   ])('accepts a reply %s', (_, body) => {
-    expect(outgoing.validateReply(body)).toStrictEqual({ value: body })
+    expect(schemaCheck.fieldOf(inboxSchemas.replyRequest, body)).toStrictEqual({ value: body })
   })
 
   it.each([
@@ -98,7 +100,7 @@ describe('outgoing mail: requests', () => {
     ['request', 'a list instead of an object', [replyRequest]],
     ['request', 'no object at all', 'reply'],
   ])('refuses a reply with a bad %s: %s', (field, _, body) => {
-    expect(outgoing.validateReply(body)).toStrictEqual({ field })
+    expect(schemaCheck.fieldOf(inboxSchemas.replyRequest, body)).toStrictEqual({ field })
   })
 
   it.each([
@@ -106,7 +108,7 @@ describe('outgoing mail: requests', () => {
     ['without a note', { ...forwardRequest, note: '' }],
     ['marking the most messages', { ...forwardRequest, markAsRead: ids(MAX_MARK_AS_READ) }],
   ])('accepts a forward %s', (_, body) => {
-    expect(outgoing.validateForward(body)).toStrictEqual({ value: body })
+    expect(schemaCheck.fieldOf(inboxSchemas.forwardRequest, body)).toStrictEqual({ value: body })
   })
 
   it.each([
@@ -120,7 +122,7 @@ describe('outgoing mail: requests', () => {
     ['markAsRead', 'a single id instead of a list', { ...forwardRequest, markAsRead: 'm3' }],
     ['cc', 'a cc it would silently drop', { ...forwardRequest, cc: [lena] }],
   ])('refuses a forward with a bad %s: %s', (field, _, body) => {
-    expect(outgoing.validateForward(body)).toStrictEqual({ field })
+    expect(schemaCheck.fieldOf(inboxSchemas.forwardRequest, body)).toStrictEqual({ field })
   })
 })
 
@@ -133,6 +135,7 @@ function recordConsoleErrors() {
 describe('outgoing mail: sending', () => {
   it('replies from the mailbox of the account, then marks the thread as read', async () => {
     expect.hasAssertions()
+
     const personal = mailFakes.mailbox('personal')
     const office = mailFakes.mailbox('office')
 
@@ -155,6 +158,7 @@ describe('outgoing mail: sending', () => {
 
   it('forwards with the note, then marks the thread as read, unless nothing was unread', async () => {
     expect.hasAssertions()
+
     const office = mailFakes.mailbox('office')
 
     await outgoing.forward([office], forwardRequest)
@@ -171,6 +175,7 @@ describe('outgoing mail: sending', () => {
 
   it('still succeeds when marking as read fails after sending, and logs it', async () => {
     expect.hasAssertions()
+
     const error = recordConsoleErrors()
     const office = mailFakes.mailbox('office')
     const failure = new MailError('unavailable', 'Graph is down')
@@ -187,6 +192,7 @@ describe('outgoing mail: sending', () => {
 
   it('marks nothing as read when sending failed', async () => {
     expect.hasAssertions()
+
     const office = mailFakes.mailbox('office')
     office.provider.reply.mockRejectedValue(new MailError('uncertain', 'Graph timed out'))
     office.provider.forward.mockRejectedValue(new MailError('unavailable', 'Graph said 503'))
@@ -202,6 +208,7 @@ describe('outgoing mail: sending', () => {
 
   it("refuses an account that is not one of the user's mailboxes", async () => {
     expect.hasAssertions()
+
     const personal = mailFakes.mailbox('personal')
 
     await expect(outgoing.reply([personal], replyRequest)).rejects.toMatchObject({

@@ -60,9 +60,7 @@ function wait(): Promise<void> {
 
 function post(lane: Lane, start: boolean): Promise<InboxSyncResponse> {
   const body: InboxSyncRequest = { start }
-  return exclusiveIn(lane, () =>
-    $fetch<InboxSyncResponse>('/api/inbox/sync', { method: 'POST', body }),
-  )
+  return exclusiveIn(lane, () => $fetch('/api/inbox/sync', { method: 'POST', body }))
 }
 
 /**

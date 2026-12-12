@@ -1,9 +1,13 @@
 import type { ApiErrorReason } from '#shared/api/error'
-import type MailError from './mail-error'
+import MailError from '../mail/mail-error'
+import RefusalError from '../calendar/refusal-error'
+import type { RefusalKind } from '../calendar/refusal-error'
+// Imported, not auto-imported, so the route specs run on the h3 that Nitro runs
+import { createError } from 'h3'
 import httpStatus from '#shared/utils/http-status'
 
 /** What `createError` gets for a failed mail call. */
-interface HttpErrorInput {
+interface MailErrorInput {
   statusCode: number
   statusMessage: string
   /**
@@ -22,7 +26,7 @@ interface HttpErrorInput {
  * mail may be out), 404 for an account that is not one of the user's mailboxes, or
  * 503 (nothing happened, try again).
  */
-function httpErrorOf(error: MailError): HttpErrorInput {
+function mailErrorInput(error: MailError): MailErrorInput {
   switch (error.kind) {
     case 'reconnect': {
       return {
@@ -58,4 +62,26 @@ function httpErrorOf(error: MailError): HttpErrorInput {
   }
 }
 
-export default httpErrorOf
+const REFUSALS: Readonly<Record<RefusalKind, number>> = {
+  'invalid': httpStatus.badRequest,
+  'not-found': httpStatus.notFound,
+  'conflict': httpStatus.conflict,
+}
+
+/**
+ * The error a route throws for what a domain module threw: a `RefusalError` as 400, 404 or
+ * 409 with its sentence, a failed provider call (`MailError`) as above. Anything else is
+ * returned as it is, and answers 500.
+ */
+function toApiError(error: unknown): Error {
+  if (error instanceof RefusalError) {
+    return createError({ statusCode: REFUSALS[error.kind], statusMessage: error.message })
+  }
+  if (error instanceof MailError) {
+    console.error('A provider call failed', error)
+    return createError(mailErrorInput(error))
+  }
+  return error instanceof Error ? error : new Error('Request failed', { cause: error })
+}
+
+export default toApiError

@@ -9,6 +9,7 @@ function pageShow(persisted: boolean): void {
 describe('page restore', () => {
   it('reacts only to a restore from the back/forward cache, while mounted', async () => {
     expect.hasAssertions()
+
     const onRestore = vi.fn<() => void>()
     const host = defineComponent({
       setup() {
