@@ -1,6 +1,7 @@
 /** The accounts a user connected at a provider, which the mail and calendar adapters work on. */
 
 import type { Participant } from '#shared/api/inbox'
+import type createDatabase from '../db/client'
 
 /**
  * Why a provider call failed: the provider no longer accepts our credentials, the
@@ -32,4 +33,12 @@ export interface TokenSource {
     account: { id: string; userId: string },
     options: { force: boolean },
   ) => Promise<string>
+}
+
+/** What the accounts module works with: the database, the adapters by provider id, and the tokens. */
+export interface AccountsContext<Provider> {
+  db: ReturnType<typeof createDatabase>['db']
+  /** Adapters by provider id. */
+  providers: Readonly<Record<string, Provider>>
+  tokens: TokenSource
 }

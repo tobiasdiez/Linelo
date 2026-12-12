@@ -51,7 +51,7 @@ async function setup({
   const [accountId = ''] = accountIds
   const mailbox = rankingFakes.mailbox(accountId, { unread })
   const time = clock()
-  const dependencies = { db, key, judge, now: time.now }
+  const dependencies = { db, key, judgeFor: () => judge, now: time.now }
   function rows() {
     return db
       .select()
@@ -69,7 +69,7 @@ describe('ranking: the starting batch', () => {
     const judge = fakeJudge()
     const { mailbox, dependencies, rows } = await setup({ unread: envelopes(MANY), judge })
 
-    await expect(sync.step(mailbox, dependencies, { start: true })).resolves.toBe('more')
+    await expect(sync.step(dependencies, mailbox, { start: true })).resolves.toBe('more')
 
     const judged = await rows()
     const ids = new Set(envelopes(JUDGE_PAGE).map(entry => entry.id))
@@ -90,8 +90,8 @@ describe('ranking: the starting batch', () => {
 
     const { mailbox, dependencies } = await setup()
 
-    await sync.step(mailbox, dependencies, { start: true })
-    await sync.step(mailbox, dependencies, { start: false })
+    await sync.step(dependencies, mailbox, { start: true })
+    await sync.step(dependencies, mailbox, { start: false })
 
     expect(mailbox.provider.listSent).toHaveBeenCalledExactlyOnceWith(mailbox.connection, {
       limit: SENT_SCAN,
@@ -109,7 +109,7 @@ describe('ranking: syncing', () => {
       judge,
     })
 
-    await expect(sync.step(mailbox, dependencies, { start: false })).resolves.toBe('done')
+    await expect(sync.step(dependencies, mailbox, { start: false })).resolves.toBe('done')
 
     // All ids in one call: the adapter pages and decides where the inbox ends
     expect(mailbox.provider.listUnreadIds).toHaveBeenCalledExactlyOnceWith(mailbox.connection, {
@@ -141,9 +141,9 @@ describe('ranking: syncing', () => {
       return rankingFakes.asks
     })
     const { mailbox, dependencies } = await setup({ unread: envelopes(TWO_PAGES_AND_SOME), judge })
-    const resumable = {
-      ...dependencies,
-      now: time.now,
+    const resumable = { ...dependencies, now: time.now }
+    const options = {
+      start: false,
       limits: {
         budgetMs: MS_PER_MINUTE,
         pageReserveMs: 0,
@@ -152,9 +152,9 @@ describe('ranking: syncing', () => {
     }
 
     const results = [
-      await sync.step(mailbox, resumable, { start: false }),
-      await sync.step(mailbox, resumable, { start: false }),
-      await sync.step(mailbox, resumable, { start: false }),
+      await sync.step(resumable, mailbox, options),
+      await sync.step(resumable, mailbox, options),
+      await sync.step(resumable, mailbox, options),
     ]
 
     expect(results).toStrictEqual(['more', 'more', 'done'])
@@ -169,13 +169,13 @@ describe('ranking: syncing', () => {
 
     const judge = fakeJudge()
     const { mailbox, dependencies, rows, time } = await setup({ unread: envelopes(THREE), judge })
-    await sync.step(mailbox, dependencies, { start: false })
+    await sync.step(dependencies, mailbox, { start: false })
     // Read in Outlook, and two new ones
     mailbox.state.unread.splice(1, 1)
     mailbox.state.unread.push(...envelopes(2, 'new'))
     time.advance(2 * MS_PER_MINUTE)
 
-    await expect(sync.step(mailbox, dependencies, { start: false })).resolves.toBe('done')
+    await expect(sync.step(dependencies, mailbox, { start: false })).resolves.toBe('done')
 
     const found = await rows()
 
@@ -187,14 +187,14 @@ describe('ranking: syncing', () => {
     expect.hasAssertions()
 
     const { mailbox, dependencies, rows, time } = await setup({ unread: envelopes(THREE) })
-    await sync.step(mailbox, dependencies, { start: false })
+    await sync.step(dependencies, mailbox, { start: false })
     // Read in Outlook since; the listing is too recent to notice
     mailbox.state.unread.splice(1, 1)
     time.advance(MINUTES.notYet * MS_PER_MINUTE)
     const newJudge = fakeJudge(undefined, 'fake/2')
 
     await expect(
-      sync.step(mailbox, { ...dependencies, judge: newJudge }, { start: false }),
+      sync.step({ ...dependencies, judgeFor: () => newJudge }, mailbox, { start: false }),
     ).resolves.toBe('done')
 
     expect(newJudge.judge).toHaveBeenCalledTimes(2)
@@ -218,12 +218,12 @@ describe('ranking: syncing', () => {
     })
     const { db, accountId, mailbox, dependencies, rows, time } = await setup({ judge: failing })
 
-    const first = await sync.step(mailbox, dependencies, { start: false })
+    const first = await sync.step(dependencies, mailbox, { start: false })
     const [row] = await rows()
     time.advance(MINUTES.soon * MS_PER_MINUTE)
-    const soon = await sync.step(mailbox, dependencies, { start: false })
+    const soon = await sync.step(dependencies, mailbox, { start: false })
     time.advance(MINUTES.later * MS_PER_MINUTE)
-    const later = await sync.step(mailbox, dependencies, { start: false })
+    const later = await sync.step(dependencies, mailbox, { start: false })
 
     expect([first, soon, later]).toStrictEqual(['done', 'done', 'done'])
     expect(row).toMatchObject({ answers: NONE, judge: NONE, triedAt: NOW })
@@ -250,15 +250,11 @@ describe('ranking: syncing', () => {
         }),
     )
     const { mailbox, dependencies, rows } = await setup({ unread: envelopes(THREE), judge })
-    const oneAtATime = { ...dependencies, limits: { judgeConcurrency: 1 } }
+    const oneAtATime = { start: false, limits: { judgeConcurrency: 1 } }
 
-    const cutOff = await sync.step(
-      mailbox,
-      { ...oneAtATime, signal: budget.signal },
-      { start: false },
-    )
+    const cutOff = await sync.step(dependencies, mailbox, { ...oneAtATime, signal: budget.signal })
     const afterCut = await rows()
-    const next = await sync.step(mailbox, oneAtATime, { start: false })
+    const next = await sync.step(dependencies, mailbox, oneAtATime)
 
     expect([cutOff, next]).toStrictEqual(['more', 'done'])
     expect(afterCut.map(row => [row.messageId, row.answers === NONE, row.triedAt])).toStrictEqual([
@@ -282,8 +278,8 @@ describe('ranking: syncing', () => {
     })
 
     const steps = [
-      await sync.step(mailbox, dependencies, { start: true }),
-      await sync.step(mailbox, dependencies, { start: false }),
+      await sync.step(dependencies, mailbox, { start: true }),
+      await sync.step(dependencies, mailbox, { start: false }),
     ]
 
     const found = await rows()
@@ -303,10 +299,10 @@ describe('ranking: syncing', () => {
     expect.hasAssertions()
 
     const { mailbox, dependencies, rows } = await setup({ unread: envelopes(TWO_PAGES_AND_SOME) })
-    await sync.step(mailbox, dependencies, { start: false })
+    await sync.step(dependencies, mailbox, { start: false })
     mailbox.provider.listUnread.mockResolvedValue(envelopes(SHORT))
 
-    await sync.step(mailbox, dependencies, { start: true })
+    await sync.step(dependencies, mailbox, { start: true })
 
     await expect(rows()).resolves.toHaveLength(TWO_PAGES_AND_SOME)
   })
@@ -317,7 +313,7 @@ describe('ranking: syncing', () => {
     const { db, accountId, mailbox, dependencies, rows, time } = await setup({
       unread: envelopes(2),
     })
-    await sync.step(mailbox, dependencies, { start: false })
+    await sync.step(dependencies, mailbox, { start: false })
     // Handled in Linelo, but unread in the mailbox (marked unread again in Outlook)
     await indexStore.setResolved(db, accountId, { ids: ['m0', 'm1'], resolvedAt: time.now() })
     await indexStore.setResolved(db, accountId, {
@@ -328,7 +324,7 @@ describe('ranking: syncing', () => {
     })
     time.advance(MINUTES.graceOver * MS_PER_MINUTE)
 
-    await sync.step(mailbox, dependencies, { start: false })
+    await sync.step(dependencies, mailbox, { start: false })
 
     const found = await rows()
 
@@ -347,8 +343,8 @@ describe('ranking: syncing', () => {
     const log = vi.fn<(message: string, details: unknown) => void>()
     const { mailbox, dependencies } = await setup({ unread: envelopes(THREE), judge })
 
-    await sync.step(mailbox, { ...dependencies, log }, { start: false })
-    await sync.step(mailbox, { ...dependencies, log }, { start: false })
+    await sync.step({ ...dependencies, log }, mailbox, { start: false })
+    await sync.step({ ...dependencies, log }, mailbox, { start: false })
 
     expect(log).toHaveBeenCalledExactlyOnceWith('Judged unread mail', {
       judge: 'fake/1',
@@ -369,9 +365,9 @@ describe('ranking: syncing', () => {
         envelope('b', { receivedAt: sameSecond }),
       ],
     })
-    const pageOfOne = { ...dependencies, limits: { judgePage: 1 } }
+    const pageOfOne = { start: false, limits: { judgePage: 1 } }
 
-    await expect(sync.step(mailbox, pageOfOne, { start: false })).resolves.toBe('done')
+    await expect(sync.step(dependencies, mailbox, pageOfOne)).resolves.toBe('done')
 
     await expect(rows()).resolves.toHaveLength(1)
     expect(warn).toHaveBeenCalledExactlyOnceWith(
@@ -447,11 +443,11 @@ describe('ranking: one step at a time per mailbox', () => {
     const slow = fakeJudge(() => gate.promise)
     const { db, accountId, mailbox, dependencies, time } = await setup({ judge: slow })
 
-    const first = sync.step(mailbox, dependencies, { start: false })
+    const first = sync.step(dependencies, mailbox, { start: false })
 
     await expect.poll(() => slow.judge.mock.calls.length).toBe(1)
 
-    const second = await sync.step(mailbox, dependencies, { start: false })
+    const second = await sync.step(dependencies, mailbox, { start: false })
     gate.resolve(rankingFakes.asks)
 
     await expect(first).resolves.toBe('done')
@@ -461,9 +457,9 @@ describe('ranking: one step at a time per mailbox', () => {
       now: time.now(),
       until: new Date(time.now().getTime() + MS_PER_MINUTE),
     })
-    const blocked = await sync.step(mailbox, dependencies, { start: false })
+    const blocked = await sync.step(dependencies, mailbox, { start: false })
     time.advance(MS_PER_MINUTE + 1)
-    const admitted = await sync.step(mailbox, dependencies, { start: false })
+    const admitted = await sync.step(dependencies, mailbox, { start: false })
 
     expect([second, blocked, admitted]).toStrictEqual(['busy', 'busy', 'done'])
   })
@@ -479,15 +475,17 @@ describe('ranking: one step at a time per mailbox', () => {
     ]
     const dependencies = { db, key, now: () => NOW, judgeFor: () => fakeJudge() }
 
-    const done = await sync.stepAll(mailboxes, dependencies, { start: false })
+    const done = await sync.stepAll({ ...dependencies, mailboxes }, { start: false })
     await indexStore.claimLease(db, office, {
       now: NOW,
       until: new Date(NOW.getTime() + MS_PER_MINUTE),
     })
-    const busy = await sync.stepAll(mailboxes, dependencies, { start: false })
+    const busy = await sync.stepAll({ ...dependencies, mailboxes }, { start: false })
 
     expect([done, busy]).toStrictEqual([{ status: 'done' }, { status: 'busy' }])
-    await expect(sync.stepAll([], dependencies, { start: false })).rejects.toMatchObject({
+    await expect(
+      sync.stepAll({ ...dependencies, mailboxes: [] }, { start: false }),
+    ).rejects.toMatchObject({
       kind: 'reconnect',
     })
   })
@@ -498,10 +496,10 @@ describe('ranking: one step at a time per mailbox', () => {
     const { mailbox, dependencies } = await setup()
     mailbox.provider.listUnreadIds.mockRejectedValueOnce(new Error('Graph is down'))
 
-    await expect(sync.step(mailbox, dependencies, { start: false })).rejects.toThrow(
+    await expect(sync.step(dependencies, mailbox, { start: false })).rejects.toThrow(
       'Graph is down',
     )
-    await expect(sync.step(mailbox, dependencies, { start: false })).resolves.toBe('done')
+    await expect(sync.step(dependencies, mailbox, { start: false })).resolves.toBe('done')
   })
 
   it('lets every mailbox finish its step before passing on a failure', async () => {
@@ -514,9 +512,9 @@ describe('ranking: one step at a time per mailbox', () => {
     const working = rankingFakes.mailbox(office, { unread: envelopes(1, 'o') })
     const dependencies = { db, key, now: () => NOW, judgeFor: () => fakeJudge() }
 
-    await expect(sync.stepAll([failing, working], dependencies, { start: false })).rejects.toThrow(
-      'Graph is down',
-    )
+    await expect(
+      sync.stepAll({ ...dependencies, mailboxes: [failing, working] }, { start: false }),
+    ).rejects.toThrow('Graph is down')
     await expect(indexStore.profile(db, office)).resolves.toMatchObject({ syncedAt: NOW })
   })
 })

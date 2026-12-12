@@ -18,23 +18,29 @@ async function setup() {
     const rows = await indexStore.rowsOf(db, accountId, [messageId])
     return rows.get(messageId)?.resolvedAt
   }
-  return { db, accountId, mailbox, dependencies: { db, now: () => NOW }, resolvedAt }
+  return {
+    db,
+    accountId,
+    mailbox,
+    context: { db, mailboxes: [mailbox], now: () => NOW },
+    resolvedAt,
+  }
 }
 
 describe('ranking: recording what the user resolved', () => {
   it('records Mark as handled once the mailbox marked it read, and Undo', async () => {
     expect.hasAssertions()
 
-    const { accountId, mailbox, dependencies, resolvedAt } = await setup()
-    const read = resolutions.recording(dependencies, readState.apply, request => ({
+    const { accountId, context, resolvedAt } = await setup()
+    const read = resolutions.recording(context, readState.apply, request => ({
       accountId: request.accountId,
       messageIds: request.messageIds,
       resolved: request.read,
     }))
 
-    await read([mailbox], { accountId, messageIds: ['a'], read: true })
+    await read({ accountId, messageIds: ['a'], read: true })
     const handled = await resolvedAt('a')
-    await read([mailbox], { accountId, messageIds: ['a'], read: false })
+    await read({ accountId, messageIds: ['a'], read: false })
 
     expect([handled, await resolvedAt('a')]).toStrictEqual([NOW, rankingFakes.none])
   })
@@ -43,8 +49,8 @@ describe('ranking: recording what the user resolved', () => {
     expect.hasAssertions()
 
     vi.spyOn(console, 'error').mockReturnValue()
-    const { accountId, mailbox, dependencies, resolvedAt } = await setup()
-    const reply = resolutions.recording(dependencies, outgoing.reply, request => ({
+    const { accountId, mailbox, context, resolvedAt } = await setup()
+    const reply = resolutions.recording(context, outgoing.reply, request => ({
       accountId: request.accountId,
       messageIds: request.markAsRead,
       resolved: true,
@@ -52,10 +58,10 @@ describe('ranking: recording what the user resolved', () => {
     const request = { accountId, messageId: 'a', body: 'Thanks.', to: [lena], cc: [] }
     mailbox.provider.setRead.mockRejectedValueOnce(new Error('Graph is down'))
 
-    await reply([mailbox], { ...request, markAsRead: ['a'] })
+    await reply({ ...request, markAsRead: ['a'] })
     mailbox.provider.reply.mockRejectedValueOnce(new Error('Not sent'))
 
-    await expect(reply([mailbox], { ...request, markAsRead: ['b'] })).rejects.toThrow('Not sent')
+    await expect(reply({ ...request, markAsRead: ['b'] })).rejects.toThrow('Not sent')
 
     expect([await resolvedAt('a'), await resolvedAt('b')]).toStrictEqual([NOW, rankingFakes.none])
   })
@@ -63,9 +69,9 @@ describe('ranking: recording what the user resolved', () => {
   it('lets the next sync step list at once after Undo, so a row a listing removed comes back', async () => {
     expect.hasAssertions()
 
-    const { db, accountId, dependencies } = await setup()
+    const { db, accountId, context } = await setup()
 
-    await resolutions.record(dependencies, { accountId, messageIds: ['a'], resolved: false })
+    await resolutions.record(context, { accountId, messageIds: ['a'], resolved: false })
 
     await expect(indexStore.profile(db, accountId)).resolves.toMatchObject({
       listedAt: rankingFakes.none,

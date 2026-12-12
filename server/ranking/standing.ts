@@ -1,4 +1,4 @@
-import type { AddressKey, Correspondents } from './types'
+import type { Correspondents, RankingContext } from './types'
 import type { Mailbox, SentEnvelope } from '../mail/types'
 import type { Participant } from '#shared/api/inbox'
 import participants from '#shared/utils/participants'
@@ -11,8 +11,9 @@ const SENT_SCAN_SIZE = 500
  * counted once per message, by its keyed hash. The owner's own address is left out.
  */
 function correspondentsOf(
+  { key }: Pick<RankingContext, 'key'>,
   sent: readonly SentEnvelope[],
-  { owner, key }: { owner: Participant; key: AddressKey },
+  owner: Participant,
 ): Correspondents {
   const correspondents: Correspondents = {}
   for (const { to, cc, sentAt } of sent) {
@@ -33,9 +34,12 @@ function correspondentsOf(
 }
 
 /** Scans Sent Items of the mailbox: its newest 500 messages, in one request. */
-async function scan({ provider, connection }: Mailbox, key: AddressKey): Promise<Correspondents> {
+async function scan(
+  context: Pick<RankingContext, 'key'>,
+  { provider, connection }: Mailbox,
+): Promise<Correspondents> {
   const sent = await provider.listSent(connection, { limit: SENT_SCAN_SIZE })
-  return correspondentsOf(sent, { owner: connection.account.address, key })
+  return correspondentsOf(context, sent, connection.account.address)
 }
 
 const standing = { scan, correspondentsOf }

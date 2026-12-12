@@ -35,11 +35,14 @@ describe('read state', () => {
     const personal = mailFakes.mailbox('personal')
     const office = mailFakes.mailbox('office')
 
-    await readState.apply([personal, office], {
-      accountId: 'office',
-      messageIds: ['m1'],
-      read: false,
-    })
+    await readState.apply(
+      { mailboxes: [personal, office] },
+      {
+        accountId: 'office',
+        messageIds: ['m1'],
+        read: false,
+      },
+    )
 
     expect(office.provider.setRead).toHaveBeenCalledExactlyOnceWith(
       office.connection,
@@ -55,7 +58,10 @@ describe('read state', () => {
     const personal = mailFakes.mailbox('personal')
 
     await expect(
-      readState.apply([personal], { accountId: 'someone-else', messageIds: ['m1'], read: true }),
+      readState.apply(
+        { mailboxes: [personal] },
+        { accountId: 'someone-else', messageIds: ['m1'], read: true },
+      ),
     ).rejects.toMatchObject({ kind: 'unknownAccount' })
     expect(personal.provider.setRead).not.toHaveBeenCalled()
   })
@@ -64,7 +70,7 @@ describe('read state', () => {
     expect.hasAssertions()
 
     await expect(
-      readState.apply([], { accountId: 'personal', messageIds: ['m1'], read: true }),
+      readState.apply({ mailboxes: [] }, { accountId: 'personal', messageIds: ['m1'], read: true }),
     ).rejects.toMatchObject({ kind: 'reconnect' })
   })
 })

@@ -1,5 +1,6 @@
 import { defineEventHandler, getQuery } from 'h3'
 import inbox from '../mail/inbox'
+import queue from '../ranking/queue'
 import requireUser from '../utils/require-user'
 import toApiError from '../utils/to-api-error'
 import useServices from '../utils/api-services'
@@ -9,9 +10,9 @@ export default defineEventHandler(async event => {
   const user = await requireUser(event)
   const query = getQuery(event)
   const request = { limit: inbox.parseLimit(query.limit), start: inbox.parseStart(query.start) }
-  const { mailboxesOf, ranking } = useServices(event)
+  const { rankingOf } = useServices(event)
   try {
-    return await ranking.loadQueue(await mailboxesOf(user.id), request)
+    return await queue.load(await rankingOf(user.id), request)
   } catch (error) {
     throw toApiError(error)
   }

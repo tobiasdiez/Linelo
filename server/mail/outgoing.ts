@@ -1,5 +1,5 @@
 import type { ForwardRequest, ReplyRequest } from '#shared/api/inbox'
-import type { Mailbox } from './types'
+import type { MailContext, Mailbox } from './types'
 import accountLookup from '../accounts/account-lookup'
 
 /**
@@ -27,7 +27,7 @@ async function markAsReadQuietly(
  * surely) sent, or the account is not one of the user's mailboxes.
  */
 async function reply(
-  mailboxes: readonly Mailbox[],
+  { mailboxes }: MailContext,
   { accountId, markAsRead, ...outgoingReply }: ReplyRequest,
 ): Promise<void> {
   const mailbox = accountLookup.findAccount(mailboxes, accountId)
@@ -37,7 +37,7 @@ async function reply(
 
 /** Forwards the message, then marks the thread's unread messages as read; see `reply`. */
 async function forward(
-  mailboxes: readonly Mailbox[],
+  { mailboxes }: MailContext,
   { accountId, markAsRead, ...outgoingForward }: ForwardRequest,
 ): Promise<void> {
   const mailbox = accountLookup.findAccount(mailboxes, accountId)

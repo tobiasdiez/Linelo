@@ -1,6 +1,7 @@
 import { defineEventHandler, readValidatedBody } from 'h3'
 import inboxSchemas from '#shared/schemas/inbox'
 import requireUser from '../../utils/require-user'
+import sync from '../../ranking/sync'
 import toApiError from '../../utils/to-api-error'
 import useServices from '../../utils/api-services'
 
@@ -8,9 +9,9 @@ import useServices from '../../utils/api-services'
 export default defineEventHandler(async event => {
   const user = await requireUser(event)
   const request = await readValidatedBody(event, body => inboxSchemas.syncRequest.parse(body))
-  const { mailboxesOf, ranking } = useServices(event)
+  const { rankingOf } = useServices(event)
   try {
-    return await ranking.sync(await mailboxesOf(user.id), request)
+    return await sync.stepAll(await rankingOf(user.id), request)
   } catch (error) {
     throw toApiError(error)
   }

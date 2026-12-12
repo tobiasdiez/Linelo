@@ -13,9 +13,9 @@ async function userOf(headers: Headers): Promise<ApiUser | undefined> {
 /** The services the API handlers reach the server through, wired from the environment. */
 const services: ApiServices = {
   userOf,
-  mailboxesOf: mail.mailboxesOf,
+  mailOf: mail.contextOf,
   calendarOf: calendar.contextOf,
-  ranking,
+  rankingOf: ranking.contextOf,
 }
 
 export default services

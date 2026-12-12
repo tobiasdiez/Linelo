@@ -1,12 +1,9 @@
-import type { InboxResponse, InboxSyncRequest, InboxSyncResponse } from '#shared/api/inbox'
-import type { Judge } from '../ranking/types'
+import type { Judge, RankingContext } from '../ranking/types'
 import type { Mailbox } from '../mail/types'
 import createAddressKey from '../ranking/address-key'
 import createJudges from '../ranking/judges'
 import db from './db'
-import queue from '../ranking/queue'
-import resolutions from '../ranking/resolutions'
-import sync from '../ranking/sync'
+import mail from './mail'
 
 /*
  * The ranking wired from the environment (see `server/ranking`): the database, the key for
@@ -39,30 +36,15 @@ function judgeFor(mailbox: Mailbox): Judge | undefined {
   return judges.judgeFor(mailbox)
 }
 
-/** The user's queue (`GET /api/inbox`); in development it logs each item's score and factors. */
-function loadQueue(
-  mailboxes: readonly Mailbox[],
-  request: { limit: number; start: boolean },
-): Promise<InboxResponse> {
-  return queue.load(mailboxes, request, { db, now, log: import.meta.dev ? log : undefined })
+/**
+ * The ranking context of the user's request: their mailboxes, with a line on what the judge
+ * read in each sync step and, in development, each queue item's score and factors.
+ */
+async function contextOf(userId: string): Promise<RankingContext> {
+  const { mailboxes } = await mail.contextOf(userId)
+  return { db, mailboxes, key, judgeFor, now, log, trace: import.meta.dev ? log : undefined }
 }
 
-/** One sync step for each of the mailboxes (`POST /api/inbox/sync`), with a line on what the judge read. */
-function syncMailboxes(
-  mailboxes: readonly Mailbox[],
-  request: InboxSyncRequest,
-): Promise<InboxSyncResponse> {
-  return sync.stepAll(mailboxes, { db, key, now, judgeFor, log }, request)
-}
-
-/** A mail route's action that records what it resolved in the index once it ran. */
-function recording<Request>(
-  run: (mailboxes: readonly Mailbox[], request: Request) => Promise<void>,
-  resolutionOf: Parameters<typeof resolutions.recording<Request>>[2],
-): (mailboxes: readonly Mailbox[], request: Request) => Promise<void> {
-  return resolutions.recording({ db, now }, run, resolutionOf)
-}
-
-const ranking = { loadQueue, sync: syncMailboxes, recording }
+const ranking = { contextOf }
 
 export default ranking

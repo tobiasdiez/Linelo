@@ -31,11 +31,14 @@ async function rankDemo(judge: Judge | undefined) {
     connection: mailFakes.connection(accountId, mailboxOwner),
   }
   const result = await sync.step(
+    { db, key: rankingFakes.key, judgeFor: () => judge, now: () => NOW },
     mailbox,
-    { db, key: rankingFakes.key, judge, now: () => NOW },
     { start: false },
   )
-  const { items } = await queue.load([mailbox], { limit: ALL, start: true }, { db, now: () => NOW })
+  const { items } = await queue.load(
+    { db, mailboxes: [mailbox], now: () => NOW },
+    { limit: ALL, start: true },
+  )
   const rows = await db.select().from(schema.unreadMessages)
   const scores = new Map(rows.map(row => [row.threadId, Math.round(row.score ?? Number.NaN)]))
   return {

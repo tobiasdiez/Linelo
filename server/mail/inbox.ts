@@ -1,5 +1,5 @@
 import type { MailAccount } from '#shared/api/me'
-import type { Mailbox } from './types'
+import type { MailContext } from './types'
 
 /** The most threads one request may ask for, about five Graph batch rounds. */
 const MAX_LIMIT = 20
@@ -16,7 +16,7 @@ function parseStart(value: unknown): boolean {
 }
 
 /** The user's mail accounts as the app sees them. */
-function accountsOf(mailboxes: readonly Mailbox[]): MailAccount[] {
+function accountsOf({ mailboxes }: MailContext): MailAccount[] {
   return mailboxes.map(({ providerId, connection }) => ({
     id: connection.account.id,
     provider: providerId,

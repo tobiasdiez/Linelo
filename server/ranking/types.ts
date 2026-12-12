@@ -1,7 +1,8 @@
 /** The ranking of the queue: facts about each unread message, a judge's answers on its text, and the score and explanation made from them. */
 
-import type { Marks } from '../mail/types'
+import type { MailContext, Mailbox, Marks } from '../mail/types'
 import type { Tier } from '#shared/api/inbox'
+import type createDatabase from '../db/client'
 
 /** What the rules know about one message: its marks, and more. No text, no address. */
 export interface Facts extends Marks {
@@ -112,4 +113,20 @@ export interface Evaluation {
    * message the owner flagged, nor for one the judge reads as asking (unless it is bulk).
    */
   suggestHandled: boolean
+}
+
+/**
+ * What the ranking modules work with for a request: the user's mailboxes, the database, the
+ * key for addresses, the judges, the clock and the logs.
+ */
+export interface RankingContext extends MailContext {
+  db: ReturnType<typeof createDatabase>['db']
+  key: AddressKey
+  /** The judge for the mailbox; `undefined` ranks by the rules alone. */
+  judgeFor: (mailbox: Mailbox) => Judge | undefined
+  now: () => Date
+  /** One line per sync step that asked the judge: how many messages it answered for, and the tokens it read. */
+  log?: (message: string, details: unknown) => void
+  /** Development: one line per queue item with its score and factors, so an odd order can be traced. */
+  trace?: (message: string, details: unknown) => void
 }

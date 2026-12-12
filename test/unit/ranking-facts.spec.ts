@@ -12,7 +12,7 @@ const jonas: Participant = { name: 'Jonas Weber', email: 'jonas.weber@northwind.
 const LONG_TEXT = 1501
 
 function factsOf(overrides: Partial<Envelope> = {}, owner = mailboxOwner): Facts {
-  return facts.of(envelope('m1', overrides), { owner, key })
+  return facts.of({ key }, envelope('m1', overrides), owner)
 }
 
 describe('ranking: facts', () => {

@@ -1,10 +1,9 @@
-import type { Evaluation, Facts } from './types'
+import type { Evaluation, Facts, RankingContext } from './types'
 import type { InboxResponse, QueueItem, Thread } from '#shared/api/inbox'
-import type { Mailbox, ProviderThread } from '../mail/types'
 import type { mailboxProfiles, unreadMessages } from '../db/schema'
+import type { ProviderThread } from '../mail/types'
 import accountLookup from '../accounts/account-lookup'
 import calendarTime from '#shared/utils/calendar-time'
-import type createDatabase from '../db/client'
 import explain from './explain'
 import indexStore from './index-store'
 import order from './order'
@@ -19,13 +18,6 @@ import scoring from './score'
 
 type ScoredRow = typeof unreadMessages.$inferSelect & { facts: Facts; score: number }
 type Profile = typeof mailboxProfiles.$inferSelect
-
-interface Dependencies {
-  db: ReturnType<typeof createDatabase>['db']
-  now: () => Date
-  /** Development: logs each item's score and factors, so an odd order can be traced. */
-  log?: (message: string, details: unknown) => void
-}
 
 interface Request {
   limit: number
@@ -68,8 +60,7 @@ function freshlySynced(
  * counts them.
  */
 async function loadThreads(
-  { db }: Dependencies,
-  mailboxes: readonly Mailbox[],
+  { db, mailboxes }: Pick<RankingContext, 'db' | 'mailboxes'>,
   rows: readonly ScoredRow[],
 ): Promise<{ loaded: Loaded[]; dropped: number }> {
   const threads = new Map<string, Thread>()
@@ -109,7 +100,7 @@ function toItem(thread: Thread, evaluation: Evaluation): QueueItem {
 
 /** The items of the loaded rows, with the standing as it is now; long reads interleaved within a tier. */
 function itemsOf(
-  { now, log }: Dependencies,
+  { now, trace }: Pick<RankingContext, 'now' | 'trace'>,
   loaded: readonly Loaded[],
   profiles: readonly Profile[],
 ): QueueItem[] {
@@ -124,7 +115,7 @@ function itemsOf(
       receivedAt: row.receivedAt,
       now: now(),
     })
-    log?.('Ranked', { thread: thread.id, score: row.score, factors: evaluation.factors })
+    trace?.('Ranked', { thread: thread.id, score: row.score, factors: evaluation.factors })
     return { row, thread, evaluation }
   })
   // Long reads do not pile up: a lighter message of the same tier moves between them
@@ -141,19 +132,19 @@ function itemsOf(
  * a session. When every conversation named was read elsewhere, the index is asked again.
  */
 async function loadBest(
-  dependencies: Dependencies,
-  options: Request & { mailboxes: readonly Mailbox[]; accountIds: string[]; fresh: boolean },
+  context: Pick<RankingContext, 'db' | 'mailboxes'>,
+  options: Request & { accountIds: string[]; fresh: boolean },
 ): Promise<Loaded[] | undefined> {
-  const { mailboxes, accountIds, limit, start, fresh } = options
+  const { accountIds, limit, start, fresh } = options
   let loaded: Loaded[] = []
   for (let round = 0; round < MAX_ROUNDS; round += 1) {
     // eslint-disable-next-line eslint/no-await-in-loop
-    const rows = await indexStore.bestConversations(dependencies.db, accountIds, limit)
+    const rows = await indexStore.bestConversations(context.db, accountIds, limit)
     if (start && !fresh && rows.every(row => scoring.tierOf(row.score) === 'low')) {
       return undefined
     }
     // eslint-disable-next-line eslint/no-await-in-loop
-    const result = await loadThreads(dependencies, mailboxes, rows)
+    const result = await loadThreads(context, rows)
     ;({ loaded } = result)
     if (loaded.length > 0 || result.dropped === 0) {
       break
@@ -170,22 +161,20 @@ async function loadBest(
  * minute. When every conversation named was read elsewhere, the index is asked again.
  */
 async function load(
-  mailboxes: readonly Mailbox[],
+  context: Pick<RankingContext, 'db' | 'mailboxes' | 'now' | 'trace'>,
   { limit, start }: Request,
-  dependencies: Dependencies,
 ): Promise<InboxResponse> {
-  const { db } = dependencies
   const accountIds = accountLookup
-    .requireAccounts(mailboxes)
+    .requireAccounts(context.mailboxes)
     .map(({ connection }) => connection.account.id)
-  const profiles = await indexStore.profiles(db, accountIds)
-  const fresh = freshlySynced(accountIds, profiles, dependencies.now())
-  const loaded = await loadBest(dependencies, { mailboxes, accountIds, limit, start, fresh })
+  const profiles = await indexStore.profiles(context.db, accountIds)
+  const fresh = freshlySynced(accountIds, profiles, context.now())
+  const loaded = await loadBest(context, { accountIds, limit, start, fresh })
   if (!loaded) {
     return { items: [], preparing: true }
   }
   return {
-    items: itemsOf(dependencies, loaded, profiles),
+    items: itemsOf(context, loaded, profiles),
     preparing: loaded.length === 0 && !fresh,
   }
 }

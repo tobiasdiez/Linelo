@@ -9,7 +9,7 @@ import useServices from '../utils/api-services'
  * `user: null` when signed out, like Better Auth's session endpoint.
  */
 export default defineEventHandler(async (event): Promise<MeResponse> => {
-  const { userOf, mailboxesOf } = useServices(event)
+  const { userOf, mailOf } = useServices(event)
   const user = await userOf(event.headers)
   if (!user) {
     // JSON has no `undefined`
@@ -17,7 +17,7 @@ export default defineEventHandler(async (event): Promise<MeResponse> => {
     return { user: null, accounts: [] }
   }
   try {
-    const accounts = inbox.accountsOf(await mailboxesOf(user.id))
+    const accounts = inbox.accountsOf(await mailOf(user.id))
     return { user: { name: user.name, email: user.email }, accounts }
   } catch (error) {
     throw toApiError(error)
