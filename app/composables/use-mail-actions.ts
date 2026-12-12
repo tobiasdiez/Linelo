@@ -34,7 +34,7 @@ async function sendReply(thread: Thread, { body, to, cc }: Reply): Promise<void>
     to,
     cc,
   }
-  await useInboxApi().reply(request)
+  await $fetch('/api/mail/reply', { method: 'POST', body: request })
 }
 
 async function forward(thread: Thread, to: Participant, note: string): Promise<void> {
@@ -44,7 +44,7 @@ async function forward(thread: Thread, to: Participant, note: string): Promise<v
     to: [to],
     note,
   }
-  await useInboxApi().forward(request)
+  await $fetch('/api/mail/forward', { method: 'POST', body: request })
 }
 
 /** Later messages in the same conversation stay unread and come back as their own decision. */
@@ -54,7 +54,7 @@ async function setRead(thread: Thread, read: boolean): Promise<void> {
     return
   }
   const body: ReadStateRequest = { accountId: thread.accountId, messageIds, read }
-  await useInboxApi().setRead(body)
+  await $fetch('/api/mail/read', { method: 'POST', body })
 }
 
 function markAsHandled(thread: Thread): Promise<void> {
@@ -65,7 +65,7 @@ function markAsUnhandled(thread: Thread): Promise<void> {
   return setRead(thread, false)
 }
 
-// One shared instance. The actions run in the browser on user input, where the client needs no Nuxt context
+// One shared instance, like the mail client it wraps
 const mailActions: MailActions = { sendReply, markAsHandled, markAsUnhandled, forward }
 
 /** Mail side effects of the terminal actions. */

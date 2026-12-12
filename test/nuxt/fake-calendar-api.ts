@@ -12,9 +12,6 @@ import type {
 import calendarBuilders from '~/data/calendar-builders'
 import httpStatus from '#shared/utils/http-status'
 import { registerEndpoint } from '@nuxt/test-utils/runtime'
-import useCalendarApi from '~/composables/use-calendar-api'
-
-const { paths } = useCalendarApi
 
 type Answer<Body, Input = undefined> = (input: Input) => Body | Response | Promise<Body | Response>
 
@@ -131,7 +128,7 @@ function fakeCalendarApi(): FakeCalendarApi {
 
   function registerUndo(id: string): void {
     unregister.push(
-      registerEndpoint(paths.decision(id), {
+      registerEndpoint(`/api/calendar/decisions/${id}`, {
         method: 'DELETE',
         handler: async () => {
           requests.undos.push(id)
@@ -144,7 +141,7 @@ function fakeCalendarApi(): FakeCalendarApi {
 
   function registerRemoval(id: string): void {
     unregister.push(
-      registerEndpoint(paths.source(id), {
+      registerEndpoint(`/api/calendars/sources/${id}`, {
         method: 'DELETE',
         handler: () => {
           requests.sourcesRemoved.push(id)
@@ -161,7 +158,7 @@ function fakeCalendarApi(): FakeCalendarApi {
   }
 
   unregister.push(
-    registerEndpoint(paths.week, async event => {
+    registerEndpoint('/api/calendar/week', async event => {
       const query = new URL(event.path, 'http://localhost').searchParams
       const range = { from: query.get('from') ?? '', to: query.get('to') ?? '' }
       requests.weeks.push(range)
@@ -173,14 +170,14 @@ function fakeCalendarApi(): FakeCalendarApi {
       }
       return answer
     }),
-    registerEndpoint(paths.sync, {
+    registerEndpoint('/api/calendar/sync', {
       method: 'POST',
       handler: async () => {
         requests.syncs += 1
         return track(Promise.resolve(api.sync.answer(undefined)))
       },
     }),
-    registerEndpoint(paths.decisions, {
+    registerEndpoint('/api/calendar/decisions', {
       method: 'POST',
       handler: async event => {
         const request = await json<DecisionRequest>(event)
@@ -193,10 +190,10 @@ function fakeCalendarApi(): FakeCalendarApi {
         return answer
       },
     }),
-    registerEndpoint(paths.calendars, async () =>
+    registerEndpoint('/api/calendars', async () =>
       track(Promise.resolve(api.calendars.answer(undefined))),
     ),
-    registerEndpoint(paths.sources, {
+    registerEndpoint('/api/calendars/sources', {
       method: 'POST',
       handler: async event => {
         const request = await json<SourceRequest>(event)

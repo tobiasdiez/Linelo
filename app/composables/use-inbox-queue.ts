@@ -89,7 +89,8 @@ function useInboxQueue(): InboxQueueApi {
   const retried = useState(stateKeys.inboxQueueRetried, () => false)
   const refilled = useState(stateKeys.inboxQueueRefilled, () => false)
   const session = useState(stateKeys.inboxSession, sessionScoped.newSession)
-  const api = useInboxApi()
+  // During server rendering, forwards the request's cookie
+  const requestFetch = useRequestFetch()
   const sync = useInboxSync()
   const mail = useMailActions()
   const tasks = useTaskManager()
@@ -109,7 +110,8 @@ function useInboxQueue(): InboxQueueApi {
 
   /** The queue from the server; in the browser after any other request to the mailbox. */
   function fetchInbox(limit: number, { start = false } = {}): Promise<InboxResponse> {
-    return sync.exclusive(() => api.queue({ limit, start }))
+    const query = start ? { limit, start: 1 } : { limit }
+    return sync.exclusive(() => requestFetch('/api/inbox', { query }))
   }
 
   function showQueue(items: readonly QueueItem[]): void {

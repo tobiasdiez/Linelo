@@ -56,7 +56,7 @@ API routes:
 - Domain modules return their result and throw what they refuse (`RefusalError`, `MailError`); the route rethrows through `toApiError` (`server/utils/to-api-error.ts`), which turns them into 400/404/409 and the provider statuses.
 - `server/middleware/api-requests.ts` refuses cross-site requests that change something, and bodies that are not JSON of a known size, before any route runs.
 - Routes reach the server through `useServices(event)` (wired in `server/utils/services.ts`), not through `server/utils` globals, so the specs under `test/unit/server` run them on h3 with fakes.
-- The app calls the API only through one client per area in `app/composables` (`useInboxApi`, `useCalendarApi`, `useMeApi`). A client owns the paths, methods, queries and request bodies (typed from `shared/api`), and answers what Nitro infers for the route: no `$fetch<T>`. The specs' fakes register the client's `paths`.
+- The app calls a route with `$fetch`, or `useRequestFetch()` where the request's cookie must be forwarded during server rendering, without a type argument: the answer has the route's inferred type, so a route that stops answering what the app expects fails the type check. `$fetch<T>` would replace that type unchecked.
 - Component-specific types should be colocated in the same file as the component.
 
 <!--VITE PLUS START-->

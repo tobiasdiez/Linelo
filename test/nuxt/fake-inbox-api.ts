@@ -12,10 +12,6 @@ import isRecord from '#shared/utils/is-record'
 import { registerEndpoint } from '@nuxt/test-utils/runtime'
 import sessionScoped from '~/utils/session-scoped'
 import stateKeys from '~/data/state-keys'
-import useInboxApi from '~/composables/use-inbox-api'
-import useMeApi from '~/composables/use-me-api'
-
-const { paths } = useInboxApi
 
 type Answer<Body, Request = undefined> = (
   request: Request,
@@ -225,9 +221,9 @@ function mailboxLane() {
  */
 function fakeInboxApi(items: QueueItem[]): FakeInboxApi {
   const session = startSession()
-  const read = recordedEndpoint(paths.read)
-  const reply = recordedEndpoint(paths.reply)
-  const forward = recordedEndpoint(paths.forward)
+  const read = recordedEndpoint('/api/mail/read')
+  const reply = recordedEndpoint('/api/mail/reply')
+  const forward = recordedEndpoint('/api/mail/forward')
   const lane = mailboxLane()
   const { account, signedInUser } = inboxBuilders
   const api: Pick<FakeInboxApi, 'me' | 'inbox' | 'sync'> = {
@@ -242,8 +238,8 @@ function fakeInboxApi(items: QueueItem[]): FakeInboxApi {
     sync: { answer: ({ start }) => ({ status: start ? 'more' : 'done' }) },
   }
   const unregister = [
-    registerEndpoint(useMeApi.paths.me, () => api.me.answer()),
-    registerEndpoint(paths.queue, async event => {
+    registerEndpoint('/api/me', () => api.me.answer()),
+    registerEndpoint('/api/inbox', async event => {
       const query = new URL(event.path, 'http://localhost').searchParams
       const request = {
         kind: 'inbox',
@@ -256,7 +252,7 @@ function fakeInboxApi(items: QueueItem[]): FakeInboxApi {
       })
       return answer instanceof Response ? answer : asInboxResponse(answer)
     }),
-    registerEndpoint(paths.sync, {
+    registerEndpoint('/api/inbox/sync', {
       method: 'POST',
       handler: async event => {
         const body: unknown = await event.web?.request?.json()

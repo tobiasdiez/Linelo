@@ -1,4 +1,4 @@
-import type { StepResult } from '#shared/api/inbox'
+import type { InboxSyncRequest, InboxSyncResponse, StepResult } from '#shared/api/inbox'
 import stateKeys from '~/data/state-keys'
 
 /** After an action, a sync starts once the last one that ran to its end is older than this. */
@@ -58,19 +58,24 @@ function wait(): Promise<void> {
   })
 }
 
+function post(lane: Lane, start: boolean): Promise<InboxSyncResponse> {
+  const body: InboxSyncRequest = { start }
+  return exclusiveIn(lane, () => $fetch('/api/inbox/sync', { method: 'POST', body }))
+}
+
 /**
- * One sync call (`step`) in the lane; while the mailbox is busy, asks again a second later,
- * ten times at most, and not once the session `ended`. `settled` may end the wait early.
+ * One sync call in the lane; while the mailbox is busy, asks again a second later, ten times
+ * at most, and not once the session `ended`. `settled` may end the wait early.
  */
 async function call(
   lane: Lane,
-  step: () => Promise<{ status: StepResult }>,
+  start: boolean,
   { ended, settled }: { ended: () => boolean; settled?: () => Promise<boolean> },
 ): Promise<CallOutcome> {
   for (let tries = 0; tries < MAX_BUSY && !ended(); tries += 1) {
     // Each call waits for the one before
     // eslint-disable-next-line eslint/no-await-in-loop
-    const { status } = await exclusiveIn(lane, step)
+    const { status } = await post(lane, start)
     if (status !== 'busy') {
       return status
     }
@@ -102,7 +107,6 @@ function useInboxSync(): InboxSyncApi {
   /** When a sync last ran to its end, in this session. */
   const syncedAt = useState<number | undefined>(stateKeys.inboxSyncedAt, () => undefined)
   const { leaveIfSignedOut } = useSignInRedirect()
-  const api = useInboxApi()
 
   function lane(): Lane {
     return laneOf(session.value)
@@ -124,10 +128,7 @@ function useInboxSync(): InboxSyncApi {
     const own = lane()
     const ended = endedFor(own)
     try {
-      return (
-        (await call(own, () => api.sync({ start: true }), { ended, settled })) !== 'busy' &&
-        !ended()
-      )
+      return (await call(own, true, { ended, settled })) !== 'busy' && !ended()
     } catch (error) {
       // An ended session reports nothing: the user left it already
       if (!ended() && !(await leaveIfSignedOut(error))) {
@@ -147,7 +148,7 @@ function useInboxSync(): InboxSyncApi {
     while (failures < MAX_FAILURES && !ended()) {
       try {
         // eslint-disable-next-line eslint/no-await-in-loop
-        const outcome = await call(own, () => api.sync({ start: false }), { ended })
+        const outcome = await call(own, false, { ended })
         if (ended()) {
           return false
         }
