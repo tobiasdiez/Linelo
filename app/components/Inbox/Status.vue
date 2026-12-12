@@ -19,8 +19,9 @@ const emit = defineEmits<{
 }>()
 
 const root = useTemplateRef<HTMLElement>('root')
+// In place of the message being decided: focus goes to its title
 /** Trying again failed too, while this status was shown; said in a status line, so it does not go unnoticed. */
-const retryFailed = ref(false)
+const retryFailed = useRetryStatus(root, () => state === 'failed' && busy)
 
 const title = computed(() =>
   state === 'checking' ? 'Checking for new mail.' : "Your inbox didn't load.",
@@ -41,24 +42,6 @@ const actions = computed<ButtonProps[]>(() =>
         },
       ]
     : [],
-)
-
-// Shown in place of the message being decided: announce it by moving focus to its title
-onMounted(() => {
-  root.value?.querySelector('h1')?.focus()
-})
-
-// The button is disabled while trying again, which drops focus: give it back after a failure
-watch(
-  () => busy,
-  async (isBusy, wasBusy) => {
-    if (isBusy || !wasBusy || state !== 'failed') {
-      return
-    }
-    retryFailed.value = true
-    await nextTick()
-    root.value?.querySelector('button')?.focus()
-  },
 )
 </script>
 
