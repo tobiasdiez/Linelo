@@ -1,7 +1,4 @@
 <script setup lang="ts">
-import InboxScreen from '~/components/inbox/InboxScreen.vue'
-import InboxStatus from '~/components/inbox/InboxStatus.vue'
-import InboxZero from '~/components/inbox/InboxZero.vue'
 import type { QueueItem } from '#shared/api/inbox'
 import type { TerminalAction } from '#shared/utils/decision-queue'
 import actionFeedback from '~/data/action-feedback'

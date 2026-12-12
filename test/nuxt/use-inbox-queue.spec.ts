@@ -2,7 +2,7 @@ import { describe, expect, it, onTestFinished, vi } from 'vite-plus/test'
 import type { QueueItem } from '#shared/api/inbox'
 import type { TerminalAction } from '#shared/utils/decision-queue'
 import fakeInbox from './fake-inbox-api'
-import inboxBuilders from '~/data/inbox-builders'
+import inboxBuilders from '~/storybook/inbox'
 
 const { participant, queueItem } = inboxBuilders
 const lena = participant('Lena Hartmann')
@@ -235,9 +235,11 @@ describe('inbox queue', () => {
 
     // The session ended: the action leaves for sign-in, which clears the queue
     await expect(queue.resolve({ kind: 'handled' })).resolves.toBeUndefined()
+
     gate.resolve(items)
 
     const refilled = await refilling
+
     expect({ refilled, current: queue.current.value }).toStrictEqual({
       refilled: false,
       current: undefined,

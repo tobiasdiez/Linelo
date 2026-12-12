@@ -30,6 +30,7 @@ async function setup() {
 describe('ranking: recording what the user resolved', () => {
   it('records Mark as handled once the mailbox marked it read, and Undo', async () => {
     expect.hasAssertions()
+
     const { accountId, context, resolvedAt } = await setup()
     const read = resolutions.recording(context, readState.apply, request => ({
       accountId: request.accountId,
@@ -46,6 +47,7 @@ describe('ranking: recording what the user resolved', () => {
 
   it('records a reply also when marking as read failed after the send, and nothing when the send failed', async () => {
     expect.hasAssertions()
+
     vi.spyOn(console, 'error').mockReturnValue()
     const { accountId, mailbox, context, resolvedAt } = await setup()
     const reply = resolutions.recording(context, outgoing.reply, request => ({
@@ -58,6 +60,7 @@ describe('ranking: recording what the user resolved', () => {
 
     await reply({ ...request, markAsRead: ['a'] })
     mailbox.provider.reply.mockRejectedValueOnce(new Error('Not sent'))
+
     await expect(reply({ ...request, markAsRead: ['b'] })).rejects.toThrow('Not sent')
 
     expect([await resolvedAt('a'), await resolvedAt('b')]).toStrictEqual([NOW, rankingFakes.none])
@@ -65,6 +68,7 @@ describe('ranking: recording what the user resolved', () => {
 
   it('lets the next sync step list at once after Undo, so a row a listing removed comes back', async () => {
     expect.hasAssertions()
+
     const { db, accountId, context } = await setup()
 
     await resolutions.record(context, { accountId, messageIds: ['a'], resolved: false })
@@ -76,6 +80,7 @@ describe('ranking: recording what the user resolved', () => {
 
   it('logs a failure of the database and lets the action stand', async () => {
     expect.hasAssertions()
+
     const error = vi.spyOn(console, 'error').mockReturnValue()
     const { accountId, db } = await setup()
     const failure = new Error('The database is gone')

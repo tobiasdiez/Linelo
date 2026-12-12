@@ -1,4 +1,3 @@
-import signInReason from '~/utils/sign-in-reason'
 import stateKeys from '~/data/state-keys'
 
 interface SignInRedirect {

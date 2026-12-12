@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test'
 import type { CalendarEvent } from '#shared/api/calendar'
-import calendarBuilders from '~/data/calendar-builders'
+import calendarBuilders from '~/storybook/calendar'
 import formatEventTime from '~/utils/format-event-time'
 
 // Pinned, so the expectations hold on any machine

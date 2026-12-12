@@ -1,5 +1,4 @@
 import type { InboxSyncRequest, InboxSyncResponse, StepResult } from '#shared/api/inbox'
-import sessionScoped from '~/utils/session-scoped'
 import stateKeys from '~/data/state-keys'
 
 /** After an action, a sync starts once the last one that ran to its end is older than this. */
@@ -61,9 +60,7 @@ function wait(): Promise<void> {
 
 function post(lane: Lane, start: boolean): Promise<InboxSyncResponse> {
   const body: InboxSyncRequest = { start }
-  return exclusiveIn(lane, () =>
-    $fetch<InboxSyncResponse>('/api/inbox/sync', { method: 'POST', body }),
-  )
+  return exclusiveIn(lane, () => $fetch('/api/inbox/sync', { method: 'POST', body }))
 }
 
 /**

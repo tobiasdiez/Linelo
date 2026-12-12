@@ -28,6 +28,7 @@ function latestSnapshot(): Snapshot {
 describe('database migrations', () => {
   it('create a schema the application can use', async () => {
     expect.hasAssertions()
+
     const database = createDatabase({ kind: 'pglite' })
     await database.migrate(migrationsFolder)
 
@@ -40,11 +41,13 @@ describe('database migrations', () => {
         .select({ email: schema.users.email, displayName: schema.users.displayName })
         .from(schema.users),
     ).resolves.toStrictEqual([{ email: 'lena@example.com', displayName: 'Lena Hartmann' }])
+
     await database.close()
   })
 
   it('can be applied to a migrated database without effect', async () => {
     expect.hasAssertions()
+
     const database = createDatabase({ kind: 'pglite' })
     await database.migrate(migrationsFolder)
     await database.db
@@ -56,11 +59,13 @@ describe('database migrations', () => {
     await expect(
       database.db.select({ email: schema.users.email }).from(schema.users),
     ).resolves.toStrictEqual([{ email: 'lena@example.com' }])
+
     await database.close()
   })
 
   it('exist for every change of the schema', async () => {
     expect.hasAssertions()
+
     const latest = latestSnapshot()
     const current = generateDrizzleJson(schema, latest.id, undefined, 'snake_case')
 

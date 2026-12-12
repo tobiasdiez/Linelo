@@ -1,8 +1,6 @@
 import type { ComputedRef, Ref } from 'vue'
 import type { InboxResponse, QueueItem, Thread } from '#shared/api/inbox'
 import type { QueueState, TerminalAction } from '#shared/utils/decision-queue'
-import decisionQueue from '#shared/utils/decision-queue'
-import sessionScoped from '~/utils/session-scoped'
 import stateKeys from '~/data/state-keys'
 
 /** The first load: one Graph batch round, so the first thread is in the first paint. */
@@ -113,7 +111,7 @@ function useInboxQueue(): InboxQueueApi {
   /** The queue from the server; in the browser after any other request to the mailbox. */
   function fetchInbox(limit: number, { start = false } = {}): Promise<InboxResponse> {
     const query = start ? { limit, start: 1 } : { limit }
-    return sync.exclusive(() => requestFetch<InboxResponse>('/api/inbox', { query }))
+    return sync.exclusive(() => requestFetch('/api/inbox', { query }))
   }
 
   function showQueue(items: readonly QueueItem[]): void {

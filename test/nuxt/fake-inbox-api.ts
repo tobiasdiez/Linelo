@@ -7,7 +7,7 @@ import type {
 import type { ApiErrorReason } from '#shared/api/error'
 import type { MeResponse } from '#shared/api/me'
 import httpStatus from '#shared/utils/http-status'
-import inboxBuilders from '~/data/inbox-builders'
+import inboxBuilders from '~/storybook/inbox'
 import isRecord from '#shared/utils/is-record'
 import { registerEndpoint } from '@nuxt/test-utils/runtime'
 import sessionScoped from '~/utils/session-scoped'

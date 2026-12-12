@@ -1,4 +1,4 @@
-/** The calendar page's view model (`app/utils/week-days.ts`, `app/components/calendar`). */
+/** The calendar page's view model (`app/utils/week-days.ts`, `app/components/Calendar`). */
 
 import type { CalendarSuggestion, WeekEvent } from '#shared/api/calendar'
 

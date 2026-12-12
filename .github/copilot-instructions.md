@@ -28,8 +28,10 @@ In general, follow the standard Nuxt 4 project structure (Tool: get-documentatio
 Vue:
 
 - Reusable Vue components belong at the top level of `app/components`.
-- Area-specific Vue components belong in a matching subfolder under `app/components` such as `app/components/inbox`.
+- Area-specific Vue components belong in a matching PascalCase subfolder under `app/components` such as `app/components/Inbox`.
+- A component's path is its name: `app/components/Inbox/Composer/Reply.vue` is `<InboxComposerReply>`. Don't repeat the folder in the file name (`Inbox/Screen.vue`, not `Inbox/InboxScreen.vue`), and give components that share a prefix a subfolder where it reads well.
 - Every new Vue component must have a colocated `.stories.vue` file
+- UI behaviour that more than one component or page needs is a composable in `app/composables`, such as `useDelayedPending` for a spinner that waits out quick answers, and `useFocusRegistry` to move focus to a control by its key.
 
 Types:
 
@@ -42,10 +44,21 @@ Types:
 - `shared` imports nothing from `server` or `app`, and `app` imports nothing from `server`; lint enforces both.
 - Reusable utilities belong in `app/utils` (for frontend) or `shared/utils` (used by both frontend and backend).
 
+Imports:
+
+- App code (pages, components, composables, middleware, plugins) relies on Nuxt's auto-imports: use components by their registered names, and utilities from `app/utils` and `shared/utils` by their camelCased file name (`week-days.ts` is `weekDays`). Lint forbids importing `.vue` files and utilities there.
+- Still import explicitly: types (`import type`), `app/data`, the story helpers in `app/storybook`, and components a script needs as values or types, from `#components` (a story's `:component`, a template ref typed with `InstanceType<typeof …>`).
+- `app/utils`, `app/data`, `app/storybook`, server code and tests keep explicit imports, because the unit tests run them without Nuxt.
+- `app/data` holds the app's own data: UI copy, action config and state keys. The builders that stories and tests use for example mail, calendars and the signed-in user live in `app/storybook` (`inbox.ts`, `calendar.ts`, `current-user.ts`). Only stories, `.storybook` and tests may import them; lint forbids them in the rest of `app`, so they stay out of the bundles.
+- Stories import everything they use, because Storybook compiles them without Nuxt's auto-imports and component registration: utilities from their files, and every component their template uses from `#components`. A component they don't import renders as an unknown element, without an error.
+
 API routes:
 
-- Every route in `server/api` is a `defineApiHandler` (`server/utils/define-api-handler.ts`): it parses the query or the body, runs a domain function that answers an `Outcome`, and the factory turns that into the status, so Nitro infers each route's response type.
-- Handlers reach the server through `event.context.services` (wired in `server/utils/services.ts`), not through `server/utils` globals, so the specs under `test/unit/server` run them on h3 with fakes.
+- A route in `server/api` is a plain `defineEventHandler`, with h3 imported explicitly: `requireUser(event)` (401), the query or body through h3's `getValidatedQuery`/`readValidatedBody` with its zod schema from `shared/schemas`, which the app can use too (400), then the domain function, whose result is the response body, so Nitro infers each route's response type. It sets 201 with `setResponseStatus`, and 204 with `sendNoContent` in a handler typed `Promise<undefined>` (a `void` one serializes to `never`).
+- Domain modules return their result and throw what they refuse (`RefusalError`, `ProviderError`); the route rethrows through `toApiError` (`server/utils/to-api-error.ts`), which turns them into 400/404/409 and the provider statuses.
+- `server/middleware/api-requests.ts` refuses cross-site requests that change something, and bodies that are not JSON of a known size, before any route runs.
+- Routes reach the server through `useServices(event)` (wired in `server/utils/services.ts`), not through `server/utils` globals, so the specs under `test/unit/server` run them on h3 with fakes.
+- The app calls a route with `$fetch`, or `useRequestFetch()` where the request's cookie must be forwarded during server rendering, without a type argument: the answer has the route's inferred type, so a route that stops answering what the app expects fails the type check. `$fetch<T>` would replace that type unchecked.
 - Component-specific types should be colocated in the same file as the component.
 
 <!--VITE PLUS START-->
@@ -158,7 +171,8 @@ For GitHub Actions, consider using [`voidzero-dev/setup-vp`](https://github.com/
 ## Component Structure and Stories
 
 - Reusable Vue components belong at the top level of `app/components`.
-- Area-specific Vue components belong in a matching subfolder under `app/components` such as `app/components/inbox`.
+- Area-specific Vue components belong in a matching PascalCase subfolder under `app/components` such as `app/components/Inbox`.
+- A component's path is its name: `app/components/Inbox/Composer/Reply.vue` is `<InboxComposerReply>`. Don't repeat the folder in the file name (`Inbox/Screen.vue`, not `Inbox/InboxScreen.vue`), and give components that share a prefix a subfolder where it reads well.
 - Every new Vue component must have a colocated `.stories.vue` file next to it.
 - Component stories must use `storybook-vue-addon` SFC syntax with `<Stories>` and `<Story>` blocks rather than CSF `.ts` files.
 

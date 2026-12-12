@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test'
 import type { Participant } from '#shared/api/inbox'
-import inboxBuilders from '~/data/inbox-builders'
+import inboxBuilders from '~/storybook/inbox'
 import participants from '#shared/utils/participants'
 import replyAllRecipients from '#shared/utils/reply-all-recipients'
 

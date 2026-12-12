@@ -1,7 +1,6 @@
 import type { ComputedRef } from 'vue'
 import type { Participant } from '#shared/api/inbox'
 import type { SessionUser } from '~/types/session'
-import participants from '#shared/utils/participants'
 import stateKeys from '~/data/state-keys'
 
 interface CurrentUser {

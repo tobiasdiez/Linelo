@@ -9,7 +9,7 @@ import type {
   TimeRange,
   WeekResponse,
 } from '#shared/api/calendar'
-import calendarBuilders from '~/data/calendar-builders'
+import calendarBuilders from '~/storybook/calendar'
 import httpStatus from '#shared/utils/http-status'
 import { registerEndpoint } from '@nuxt/test-utils/runtime'
 
