@@ -18,6 +18,12 @@ const noServerInApp = {
   message: 'The app must not import from the server: move the type to `shared/api`.',
 }
 
+/** Story and test builders stay out of the app, and so out of its bundles. */
+const noStorybookInApp = {
+  regex: String.raw`^(~|~~/app)/storybook(/|$)|^(\.\./)+storybook(/|$)`,
+  message: 'Only stories and tests may import the story helpers in `app/storybook`.',
+}
+
 /** Components are used by their registered names; a script that needs one as a value takes it from `#components`. */
 const noVueFiles = {
   regex: String.raw`\.vue$`,
@@ -126,15 +132,18 @@ export default defineConfig({
         },
       },
       {
-        // The app reaches the server only through its API
+        // The app reaches the server only through its API, and never the story helpers
         files: ['app/**'],
         rules: {
-          'eslint/no-restricted-imports': ['error', { patterns: [noServerInApp] }],
+          'eslint/no-restricted-imports': [
+            'error',
+            { patterns: [noServerInApp, noStorybookInApp] },
+          ],
         },
       },
       {
         // App code relies on Nuxt's auto-imports for components and utilities.
-        // `app/utils` and `app/data` keep explicit imports, because the unit tests run them without Nuxt.
+        // `app/utils`, `app/data` and `app/storybook` keep explicit imports, because the unit tests run them without Nuxt.
         files: [
           'app/app.vue',
           'app/components/**',
@@ -150,6 +159,7 @@ export default defineConfig({
             {
               patterns: [
                 noServerInApp,
+                noStorybookInApp,
                 noVueFiles,
                 {
                   regex: String.raw`^(~|~~/app|#shared|~~/shared)/utils/|^(\.\./)+(shared/)?utils/`,
@@ -166,6 +176,13 @@ export default defineConfig({
         files: ['app/**/*.stories.vue'],
         rules: {
           'eslint/no-restricted-imports': ['error', { patterns: [noServerInApp, noVueFiles] }],
+        },
+      },
+      {
+        // The story helpers build on each other
+        files: ['app/storybook/**'],
+        rules: {
+          'eslint/no-restricted-imports': ['error', { patterns: [noServerInApp] }],
         },
       },
       {

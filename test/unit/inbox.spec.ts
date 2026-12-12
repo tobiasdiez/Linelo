@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test'
 import inbox from '#server/mail/inbox'
-import inboxBuilders from '~/data/inbox-builders'
+import inboxBuilders from '~/storybook/inbox'
 import inboxSchemas from '#shared/schemas/inbox'
 import mailFakes from './mail-fakes'
 import schemaCheck from './schema-check'

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { InboxComposerForward } from '#components'
-import inboxBuilders from '~/data/inbox-builders'
+import inboxBuilders from '~/storybook/inbox'
 
 const { mailboxOwner, participant, storyMessage } = inboxBuilders
 const vendorReview = storyMessage('thread-vendor-review')

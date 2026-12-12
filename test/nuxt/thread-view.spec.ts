@@ -1,7 +1,7 @@
 import { InboxThreadView, UApp } from '#components'
 import { defineComponent, h } from 'vue'
 import { describe, expect, it } from 'vite-plus/test'
-import inboxBuilders from '~/data/inbox-builders'
+import inboxBuilders from '~/storybook/inbox'
 import { page } from 'vite-plus/test/browser'
 import { render } from '@nuxt/test-utils/browser'
 

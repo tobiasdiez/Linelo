@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { CalendarEventRow } from '#components'
-import calendarBuilders from '~/data/calendar-builders'
+import calendarBuilders from '~/storybook/calendar'
 
 const { event, stories, timeZone } = calendarBuilders
 const conference = event({

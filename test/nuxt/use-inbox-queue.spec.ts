@@ -2,7 +2,7 @@ import { describe, expect, it, onTestFinished, vi } from 'vite-plus/test'
 import type { QueueItem } from '#shared/api/inbox'
 import type { TerminalAction } from '#shared/utils/decision-queue'
 import fakeInbox from './fake-inbox-api'
-import inboxBuilders from '~/data/inbox-builders'
+import inboxBuilders from '~/storybook/inbox'
 
 const { participant, queueItem } = inboxBuilders
 const lena = participant('Lena Hartmann')
