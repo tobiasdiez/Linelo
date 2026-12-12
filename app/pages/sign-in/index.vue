@@ -28,14 +28,9 @@ async function continueWithMicrosoft(): Promise<void> {
 }
 
 // Back from Microsoft's page restores this one from the browser's cache, still busy
-function onPageShow(event: PageTransitionEvent): void {
-  if (event.persisted) {
-    busy.value = false
-  }
-}
-
-onMounted(() => window.addEventListener('pageshow', onPageShow))
-onBeforeUnmount(() => window.removeEventListener('pageshow', onPageShow))
+usePageRestore(() => {
+  busy.value = false
+})
 </script>
 
 <template>

@@ -11,8 +11,9 @@ const emit = defineEmits<{
 }>()
 
 const root = useTemplateRef<HTMLElement>('root')
+// In place of the week: focus goes to its title
 /** Trying again failed too; said in a status line, so it does not go unnoticed. */
-const stillFailing = ref(false)
+const stillFailing = useRetryStatus(root, () => busy)
 
 const actions = computed<ButtonProps[]>(() => [
   {
@@ -24,24 +25,6 @@ const actions = computed<ButtonProps[]>(() => [
     onClick: () => emit('retry'),
   },
 ])
-
-// In place of the week: announce it by moving focus to its title
-onMounted(() => {
-  root.value?.querySelector('h1')?.focus()
-})
-
-// The button is disabled while trying again, which drops focus: give it back after a failure
-watch(
-  () => busy,
-  async (isBusy, wasBusy) => {
-    if (isBusy || !wasBusy) {
-      return
-    }
-    stillFailing.value = true
-    await nextTick()
-    root.value?.querySelector('button')?.focus()
-  },
-)
 </script>
 
 <template>
