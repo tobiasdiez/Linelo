@@ -1,22 +1,7 @@
 /** The provider-neutral server mail layer. Everything provider-specific lives behind `MailProvider`. */
 
+import type { ConnectedAccount, Connection } from '../accounts/types'
 import type { ForwardRequest, Participant, ReplyRequest, Thread } from '#shared/api/inbox'
-
-/**
- * Why a provider call failed: the provider no longer accepts our credentials, the
- * account did not grant a permission the call needs (`consent`), it is not reachable
- * right now, or (`uncertain`) it may have sent the mail but did not confirm it.
- */
-export type ProviderErrorKind = 'reconnect' | 'consent' | 'unavailable' | 'uncertain'
-
-/** Why a mail call failed: as a provider says, or (`unknownAccount`) the account is not one of the user's mailboxes. */
-export type MailErrorKind = ProviderErrorKind | 'unknownAccount'
-
-export interface Connection {
-  account: { id: string; address: Participant }
-  /** A valid access token; refreshes when needed. `force` refreshes even if the stored one looks valid. */
-  accessToken: (options?: { force?: boolean }) => Promise<string>
-}
 
 /**
  * A thread as a provider lists it: its id is the provider's own (a conversation id),
@@ -114,7 +99,7 @@ export interface MailProvider {
   setRead: (connection: Connection, messageIds: readonly string[], read: boolean) => Promise<void>
   /**
    * Sends a reply to the message, to exactly these recipients; the mailbox keeps a
-   * copy in Sent Items. Rejects with a `MailError` of a `ProviderErrorKind`: `unavailable` only when nothing
+   * copy in Sent Items. Rejects with a `ProviderError` of a `ProviderErrorKind`: `unavailable` only when nothing
    * was sent, `uncertain` when it may have been, `reconnect` when the credentials or
    * the permission to send are missing.
    */
@@ -124,16 +109,4 @@ export interface MailProvider {
 }
 
 /** A connected mail account with the adapter of its provider. */
-export interface Mailbox {
-  providerId: string
-  provider: MailProvider
-  connection: Connection
-}
-
-/** Where access tokens of stored accounts come from. Throws a `MailError` when there is none. */
-export interface TokenSource {
-  accessToken: (
-    account: { id: string; userId: string },
-    options: { force: boolean },
-  ) => Promise<string>
-}
+export type Mailbox = ConnectedAccount<MailProvider>

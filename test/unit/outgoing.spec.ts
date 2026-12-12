@@ -1,6 +1,6 @@
 import type { ForwardRequest, Participant, ReplyRequest } from '#shared/api/inbox'
 import { describe, expect, it, vi } from 'vite-plus/test'
-import MailError from '#server/mail/mail-error'
+import ProviderError from '#server/accounts/provider-error'
 import emailAddress from '#shared/utils/email-address'
 import inboxSchemas from '#shared/schemas/inbox'
 import mailFakes from './mail-fakes'
@@ -178,7 +178,7 @@ describe('outgoing mail: sending', () => {
 
     const error = recordConsoleErrors()
     const office = mailFakes.mailbox('office')
-    const failure = new MailError('unavailable', 'Graph is down')
+    const failure = new ProviderError('unavailable', 'Graph is down')
     office.provider.setRead.mockRejectedValue(failure)
 
     await outgoing.reply([office], replyRequest)
@@ -194,8 +194,8 @@ describe('outgoing mail: sending', () => {
     expect.hasAssertions()
 
     const office = mailFakes.mailbox('office')
-    office.provider.reply.mockRejectedValue(new MailError('uncertain', 'Graph timed out'))
-    office.provider.forward.mockRejectedValue(new MailError('unavailable', 'Graph said 503'))
+    office.provider.reply.mockRejectedValue(new ProviderError('uncertain', 'Graph timed out'))
+    office.provider.forward.mockRejectedValue(new ProviderError('unavailable', 'Graph said 503'))
 
     await expect(outgoing.reply([office], replyRequest)).rejects.toMatchObject({
       kind: 'uncertain',

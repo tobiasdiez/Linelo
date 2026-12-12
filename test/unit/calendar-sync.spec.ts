@@ -1,7 +1,7 @@
 import * as schema from '#server/db/schema'
 import type { CalendarEvent, CalendarSyncResponse } from '#shared/api/calendar'
 import { describe, expect, it, vi } from 'vite-plus/test'
-import MailError from '#server/mail/mail-error'
+import ProviderError from '#server/accounts/provider-error'
 import calendarFakes from './calendar-fakes'
 import calendarSync from '#server/calendar/sync'
 import decisions from '#server/calendar/decisions'
@@ -158,7 +158,7 @@ describe('calendar sync: the window', () => {
     const setup = await setupSync()
     setup.robotics.events.push(event({ id: 'build-night' }))
     const id = await accept(setup, 'build-night')
-    setup.robotics.failure = new MailError('unavailable', 'Sharing stopped')
+    setup.robotics.failure = new ProviderError('unavailable', 'Sharing stopped')
 
     const report = await sync(setup)
 
@@ -173,7 +173,7 @@ describe('calendar sync: the window', () => {
     const setup = await setupSync()
     setup.robotics.events.push(event({ id: 'build-night' }))
     await accept(setup, 'build-night')
-    setup.robotics.failure = new MailError('consent', 'Sharing stopped')
+    setup.robotics.failure = new ProviderError('consent', 'Sharing stopped')
 
     await expect(sync(setup)).resolves.toStrictEqual({
       updated: 0,
@@ -186,7 +186,7 @@ describe('calendar sync: the window', () => {
     expect.hasAssertions()
 
     const setup = await setupSync()
-    setup.robotics.failure = new MailError('unavailable', 'Down')
+    setup.robotics.failure = new ProviderError('unavailable', 'Down')
 
     await expect(sync(setup)).resolves.toStrictEqual({ updated: 0, removed: [], unreachable: [] })
     expect(setup.fake.provider.reader).not.toHaveBeenCalled()
@@ -336,7 +336,7 @@ describe('calendar sync: the full reconcile', () => {
     setup.robotics.events.push(later)
     await accept(setup, 'later')
     setup.robotics.events.length = 0
-    setup.robotics.failure = new MailError('unavailable', 'Down')
+    setup.robotics.failure = new ProviderError('unavailable', 'Down')
 
     const whileDown = await sync(setup)
     setup.robotics.failure = undefined
@@ -459,7 +459,10 @@ describe('calendar sync: the full reconcile', () => {
         throw new Error('No fake reader')
       }
       return calendarId === 'calendar-robotics'
-        ? { ...real, getSeries: async () => Promise.reject(new MailError('unavailable', 'Down')) }
+        ? {
+            ...real,
+            getSeries: async () => Promise.reject(new ProviderError('unavailable', 'Down')),
+          }
         : real
     })
 
@@ -495,7 +498,10 @@ describe('calendar sync: the full reconcile', () => {
         throw new Error('No fake reader')
       }
       return calendarId === 'calendar-robotics'
-        ? { ...real, getEvents: async () => Promise.reject(new MailError('unavailable', 'Down')) }
+        ? {
+            ...real,
+            getEvents: async () => Promise.reject(new ProviderError('unavailable', 'Down')),
+          }
         : real
     })
 
@@ -526,7 +532,9 @@ describe('calendar sync: the full reconcile', () => {
       'talks',
       series({ id: 'talks', version: 'v2', start: '2026-11-19T11:30:00Z' }),
     )
-    setup.fake.provider.updateEvent.mockRejectedValueOnce(new MailError('unavailable', 'Throttled'))
+    setup.fake.provider.updateEvent.mockRejectedValueOnce(
+      new ProviderError('unavailable', 'Throttled'),
+    )
 
     const report = await sync(setup)
 

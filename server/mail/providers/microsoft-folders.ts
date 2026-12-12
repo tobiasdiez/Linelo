@@ -11,7 +11,7 @@ import {
   createMailFolderCollectionResponseFromDiscriminatorValue,
   createMailFolderFromDiscriminatorValue,
 } from '@microsoft/msgraph-sdk/models/index.js'
-import MailError from '../mail-error'
+import ProviderError from '../../accounts/provider-error'
 import graphClient from '../../microsoft/graph-client'
 import httpStatus from '#shared/utils/http-status'
 
@@ -96,7 +96,10 @@ function wellKnownIds(names: readonly string[], answers: readonly GraphAnswer[])
         ? undefined
         : answer?.read<SdkMailFolder>(createMailFolderFromDiscriminatorValue)
     if (folder && !folder.id) {
-      throw new MailError('unavailable', `Microsoft Graph found the ${name} folder without an id`)
+      throw new ProviderError(
+        'unavailable',
+        `Microsoft Graph found the ${name} folder without an id`,
+      )
     }
     if (folder?.id) {
       ids.add(folder.id)

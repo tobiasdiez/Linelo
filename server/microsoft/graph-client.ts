@@ -26,15 +26,15 @@ import {
   JsonParseNodeFactory,
   JsonSerializationWriterFactory,
 } from '@microsoft/kiota-serialization-json'
-import type { Connection } from '../mail/types'
+import type { Connection } from '../accounts/types'
 import { GraphRequestAdapter } from '@microsoft/msgraph-sdk'
-import MailError from '../mail/mail-error'
+import ProviderError from '../accounts/provider-error'
 import { RetryHandlerOptions } from '@microsoft/kiota-http-fetchlibrary'
 import { createODataErrorFromDiscriminatorValue } from '@microsoft/msgraph-sdk/models/oDataErrors/index.js'
 import { createUsersServiceClient } from '@microsoft/msgraph-sdk-users'
 import httpStatus from '#shared/utils/http-status'
 import isRecord from '#shared/utils/is-record'
-import providerAuth from '../mail/provider-auth'
+import providerAuth from '../accounts/provider-auth'
 
 /*
  * Microsoft Graph through its SDK, for the mail and calendar adapters. The SDK retries
@@ -119,7 +119,7 @@ function said({ status, code, message, requestId }: GraphRefusal): string {
 
 /** Anything but a success, or no readable answer, as Graph being unavailable. */
 function unavailable(refusal: GraphRefusal): Error {
-  return new MailError('unavailable', `Microsoft Graph failed with ${said(refusal)}`)
+  return new ProviderError('unavailable', `Microsoft Graph failed with ${said(refusal)}`)
 }
 
 /** How the body of one answer of a batch is read as a model of the SDK. */
@@ -250,7 +250,7 @@ async function withSession<Result>(
       }),
     )
   } catch (error) {
-    if (error instanceof MailError) {
+    if (error instanceof ProviderError) {
       throw error
     }
     throw failure(refusalOf(error))

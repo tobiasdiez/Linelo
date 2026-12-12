@@ -6,7 +6,7 @@ import {
   serializePatternedRecurrence,
 } from '@microsoft/msgraph-sdk/models/index.js'
 import { describe, expect, it, vi } from 'vite-plus/test'
-import MailError from '#server/mail/mail-error'
+import ProviderError from '#server/accounts/provider-error'
 import fakeGraphs from './fake-graph'
 import graphClient from '#server/microsoft/graph-client'
 import httpStatus from '#shared/utils/http-status'
@@ -193,7 +193,7 @@ describe('graph client', () => {
 
     answering(notFound)
     const failure = vi.fn<(refusal: GraphRefusal) => Error>(
-      () => new MailError('consent', 'Missing permission'),
+      () => new ProviderError('consent', 'Missing permission'),
     )
     function read(options?: { failure: typeof failure }) {
       return withSession(
@@ -223,7 +223,7 @@ describe('graph client', () => {
     const statuses: (number | undefined)[] = []
     function failure(refusal: GraphRefusal): Error {
       statuses.push(refusal.status)
-      return new MailError('uncertain', 'Not confirmed')
+      return new ProviderError('uncertain', 'Not confirmed')
     }
     const answers = [
       vi.fn<typeof globalThis.fetch>().mockRejectedValue(new TypeError('fetch failed')),

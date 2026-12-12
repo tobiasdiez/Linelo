@@ -4,7 +4,7 @@ export type RefusalKind = 'invalid' | 'not-found' | 'conflict'
 /**
  * A request a calendar module refuses, with a sentence saying why. The API answers it
  * as 400, 404 or 409 (`server/utils/to-api-error.ts`); failed provider calls are
- * `MailError`s instead.
+ * `ProviderError`s instead.
  */
 class RefusalError extends Error {
   readonly kind: RefusalKind

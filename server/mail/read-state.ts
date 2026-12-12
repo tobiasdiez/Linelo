@@ -1,13 +1,13 @@
 import type { Mailbox } from './types'
 import type { ReadStateRequest } from '#shared/api/inbox'
-import mailboxLookup from './mailbox-lookup'
+import accountLookup from '../accounts/account-lookup'
 
-/** Marks the messages read or unread in the mailbox they live in (see `mailboxLookup.findMailbox`). */
+/** Marks the messages read or unread in the mailbox they live in (see `accountLookup.findAccount`). */
 async function apply(
   mailboxes: readonly Mailbox[],
   { accountId, messageIds, read }: ReadStateRequest,
 ): Promise<void> {
-  const { provider, connection } = mailboxLookup.findMailbox(mailboxes, accountId)
+  const { provider, connection } = accountLookup.findAccount(mailboxes, accountId)
   await provider.setRead(connection, messageIds, read)
 }
 

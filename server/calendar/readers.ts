@@ -1,6 +1,6 @@
 import type { CalendarAccount, SourceReader } from './types'
 import type { CalendarEvent, TimeRange } from '#shared/api/calendar'
-import MailError from '../mail/mail-error'
+import ProviderError from '../accounts/provider-error'
 import type { calendarSources } from '../db/schema'
 import uniqueById from '#shared/utils/unique-by-id'
 
@@ -13,7 +13,7 @@ type Source = Pick<
 /** A reader for a source that cannot be read: every call fails, so the source counts as unreachable. */
 function unreadable(source: Source, why: string): SourceReader {
   function fail(): Promise<never> {
-    return Promise.reject(new MailError('unavailable', `${source.name} cannot be read: ${why}`))
+    return Promise.reject(new ProviderError('unavailable', `${source.name} cannot be read: ${why}`))
   }
   return { listEvents: fail, getSeries: fail, getSeriesContent: fail, getEvents: fail }
 }
@@ -22,7 +22,7 @@ function unreadable(source: Source, why: string): SourceReader {
 function mainAccount(accounts: readonly CalendarAccount[]): CalendarAccount {
   const [account] = accounts
   if (!account) {
-    throw new MailError('consent', 'No connected account has a calendar')
+    throw new ProviderError('consent', 'No connected account has a calendar')
   }
   return account
 }

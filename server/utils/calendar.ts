@@ -1,7 +1,7 @@
 import type { CalendarContext } from '../calendar/types'
 import auth from './auth'
 import calendarProviders from '../calendar/providers'
-import createTokenSource from '../auth/token-source'
+import createTokenSource from '../accounts/token-source'
 import db from './db'
 import loadContext from '../calendar/context'
 

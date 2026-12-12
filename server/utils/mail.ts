@@ -1,7 +1,7 @@
 import type { Mailbox } from '../mail/types'
 import auth from './auth'
-import connections from '../mail/connections'
-import createTokenSource from '../auth/token-source'
+import connections from '../accounts/connections'
+import createTokenSource from '../accounts/token-source'
 import db from './db'
 import mailProviders from '../mail/providers'
 

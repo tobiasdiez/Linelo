@@ -1,6 +1,6 @@
 import type { CalendarContext, CalendarProvider } from './types'
-import type { TokenSource } from '../mail/types'
-import connections from '../mail/connections'
+import type { TokenSource } from '../accounts/types'
+import connections from '../accounts/connections'
 import readers from './readers'
 
 interface Dependencies {

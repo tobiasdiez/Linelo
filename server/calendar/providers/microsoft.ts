@@ -22,9 +22,9 @@ import {
   createEventFromDiscriminatorValue,
   createPatternedRecurrenceFromDiscriminatorValue,
 } from '@microsoft/msgraph-sdk/models/index.js'
-import type { Connection } from '../../mail/types'
+import type { Connection } from '../../accounts/types'
 import type { Gone } from '#shared/utils/is-gone'
-import MailError from '../../mail/mail-error'
+import ProviderError from '../../accounts/provider-error'
 import calendarTime from '#shared/utils/calendar-time'
 import graphClient from '../../microsoft/graph-client'
 import httpStatus from '#shared/utils/http-status'
@@ -99,8 +99,11 @@ const CALENDARS: GraphCollection<SdkCalendar, ProviderCalendar> = {
 /** The error for a failed call: a 403 means the account did not grant calendar access (or lost it). */
 function failure(status: number | undefined, what: string): Error {
   return status === httpStatus.forbidden
-    ? new MailError('consent', `Microsoft Graph refused to ${what} (403)`)
-    : new MailError('unavailable', `Microsoft Graph could not ${what} (${status ?? 'no answer'})`)
+    ? new ProviderError('consent', `Microsoft Graph refused to ${what} (403)`)
+    : new ProviderError(
+        'unavailable',
+        `Microsoft Graph could not ${what} (${status ?? 'no answer'})`,
+      )
 }
 
 function inZone(zone: string): Record<string, string[]> {
@@ -233,7 +236,7 @@ async function createEvent(
     ),
   )
   if (!created?.id) {
-    throw new MailError('unavailable', 'Microsoft Graph created an event without an id')
+    throw new ProviderError('unavailable', 'Microsoft Graph created an event without an id')
   }
   // Graph answers the new event in the zones it was given: UTC for single events
   const event = microsoftEvents.parseEvent(created)

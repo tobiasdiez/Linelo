@@ -2,12 +2,12 @@ import type { AddressKey, Correspondents, Judge } from './types'
 import type { Envelope, Mailbox } from '../mail/types'
 import type { InboxSyncResponse, StepResult } from '#shared/api/inbox'
 import type { mailboxProfiles, unreadMessages } from '../db/schema'
+import accountLookup from '../accounts/account-lookup'
 import calendarTime from '#shared/utils/calendar-time'
 import type createDatabase from '../db/client'
 import facts from './facts'
 import indexStore from './index-store'
 import judgeInput from './judges/input'
-import mailboxLookup from '../mail/mailbox-lookup'
 import scoring from './score'
 import standing from './standing'
 
@@ -415,8 +415,8 @@ async function stepAll(
   { start }: { start: boolean },
 ): Promise<InboxSyncResponse> {
   const settled = await Promise.allSettled(
-    mailboxLookup
-      .requireMailboxes(mailboxes)
+    accountLookup
+      .requireAccounts(mailboxes)
       .map(mailbox => step(mailbox, { ...dependencies, judge: judgeFor(mailbox) }, { start })),
   )
   const results = settled.map(result => {

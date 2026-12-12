@@ -1,9 +1,9 @@
 import type { Connection } from './types'
-import MailError from './mail-error'
+import ProviderError from './provider-error'
 
 /** The provider refused the access token. `providerAuth.withToken` then refreshes it once and tries again. */
 class ProviderUnauthorizedError extends Error {
-  constructor(message = 'The mail provider refused the access token') {
+  constructor(message = 'The provider refused the access token') {
     super(message)
     this.name = 'ProviderUnauthorizedError'
   }
@@ -29,7 +29,7 @@ async function withToken<Result>(
     return await call(await connection.accessToken({ force: true }))
   } catch (error) {
     if (error instanceof ProviderUnauthorizedError) {
-      throw new MailError('reconnect', 'The mail provider refused a freshly refreshed token', {
+      throw new ProviderError('reconnect', 'The provider refused a freshly refreshed token', {
         cause: error,
       })
     }

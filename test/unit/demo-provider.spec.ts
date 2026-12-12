@@ -1,5 +1,6 @@
-import type { Connection, MailProvider } from '#server/mail/types'
 import { describe, expect, it } from 'vite-plus/test'
+import type { Connection } from '#server/accounts/types'
+import type { MailProvider } from '#server/mail/types'
 import createDemoProvider from '#server/mail/providers/demo'
 
 const NOW = new Date('2026-10-12T10:30:00Z')
