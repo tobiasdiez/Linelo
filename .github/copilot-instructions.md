@@ -49,11 +49,14 @@ Imports:
 - Still import explicitly: types (`import type`), `app/data`, the story helpers in `app/storybook`, and components a script needs as values or types, from `#components` (a story's `:component`, a template ref typed with `InstanceType<typeof …>`).
 - `app/utils`, `app/data`, `app/storybook`, server code and tests keep explicit imports, because the unit tests run them without Nuxt.
 - `app/data` holds the app's own data: UI copy, action config and state keys. The builders that stories and tests use for example mail, calendars and the signed-in user live in `app/storybook` (`inbox.ts`, `calendar.ts`, `current-user.ts`). Only stories, `.storybook` and tests may import them; lint forbids them in the rest of `app`, so they stay out of the bundles.
+- Stories import everything they use, because Storybook compiles them without Nuxt's auto-imports and component registration: utilities from their files, and every component their template uses from `#components`. A component they don't import renders as an unknown element, without an error.
 
 API routes:
 
-- Every route in `server/api` is a `defineApiHandler` (`server/utils/define-api-handler.ts`): it parses the query or the body, runs a domain function that answers an `Outcome`, and the factory turns that into the status, so Nitro infers each route's response type.
-- Handlers reach the server through `event.context.services` (wired in `server/utils/services.ts`), not through `server/utils` globals, so the specs under `test/unit/server` run them on h3 with fakes.
+- A route in `server/api` is a plain `defineEventHandler`, with h3 imported explicitly: `requireUser(event)` (401), the query or body through h3's `getValidatedQuery`/`readValidatedBody` with its zod schema from `shared/schemas`, which the app can use too (400), then the domain function, whose result is the response body, so Nitro infers each route's response type. It sets 201 with `setResponseStatus`, and 204 with `sendNoContent` in a handler typed `Promise<undefined>` (a `void` one serializes to `never`).
+- Domain modules return their result and throw what they refuse (`RefusalError`, `MailError`); the route rethrows through `toApiError` (`server/utils/to-api-error.ts`), which turns them into 400/404/409 and the provider statuses.
+- `server/middleware/api-requests.ts` refuses cross-site requests that change something, and bodies that are not JSON of a known size, before any route runs.
+- Routes reach the server through `useServices(event)` (wired in `server/utils/services.ts`), not through `server/utils` globals, so the specs under `test/unit/server` run them on h3 with fakes.
 - Component-specific types should be colocated in the same file as the component.
 
 <!--VITE PLUS START-->

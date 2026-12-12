@@ -24,18 +24,11 @@ const noStorybookInApp = {
   message: 'Only stories and tests may import the story helpers in `app/storybook`.',
 }
 
-/** App code relies on Nuxt's auto-imports for components and utilities. */
-const autoImported = [
-  {
-    regex: String.raw`\.vue$`,
-    message: 'Use the component by its registered name, or import it from `#components`.',
-  },
-  {
-    regex: String.raw`^(~|~~/app|#shared|~~/shared)/utils/|^(\.\./)+(shared/)?utils/`,
-    allowTypeImports: true,
-    message: 'Utilities are auto-imported under the camelCased file name.',
-  },
-]
+/** Components are used by their registered names; a script that needs one as a value takes it from `#components`. */
+const noVueFiles = {
+  regex: String.raw`\.vue$`,
+  message: 'Use the component by its registered name, or import it from `#components`.',
+}
 
 export default defineConfig({
   fmt: {
@@ -163,15 +156,26 @@ export default defineConfig({
         rules: {
           'eslint/no-restricted-imports': [
             'error',
-            { patterns: [noServerInApp, noStorybookInApp, ...autoImported] },
+            {
+              patterns: [
+                noServerInApp,
+                noStorybookInApp,
+                noVueFiles,
+                {
+                  regex: String.raw`^(~|~~/app|#shared|~~/shared)/utils/|^(\.\./)+(shared/)?utils/`,
+                  allowTypeImports: true,
+                  message: 'Utilities are auto-imported under the camelCased file name.',
+                },
+              ],
+            },
           ],
         },
       },
       {
-        // Stories build their data with the story helpers
+        // Storybook compiles stories without Nuxt's auto-imports and component registration, so they import utilities and components
         files: ['app/**/*.stories.vue'],
         rules: {
-          'eslint/no-restricted-imports': ['error', { patterns: [noServerInApp, ...autoImported] }],
+          'eslint/no-restricted-imports': ['error', { patterns: [noServerInApp, noVueFiles] }],
         },
       },
       {

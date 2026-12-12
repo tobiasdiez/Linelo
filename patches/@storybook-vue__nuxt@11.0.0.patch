@@ -1,0 +1,34 @@
+diff --git a/dist/preset.mjs b/dist/preset.mjs
+index f52830424aedb99ff0de55b78bbdadb2c2f73707..c1c31139bb88361d91f8d9b08e075a583a826823 100644
+--- a/dist/preset.mjs
++++ b/dist/preset.mjs
+@@ -937,6 +937,7 @@ async function mergeViteConfig(storybookConfig, nuxtConfig, nuxt) {
+   );
+   const vueBundlerPath = await resolveVueBundlerPath(nuxt);
+   const h3Path = await resolveH3Path(nuxt);
++  const nitroH3Path = await resolveNitroH3Path(nuxt);
+   if (!vueBundlerPath) {
+     console.warn(
+       "Could not resolve `vue/dist/vue.esm-bundler.js`, keeping the bare Storybook alias for `vue`"
+@@ -981,7 +982,9 @@ async function mergeViteConfig(storybookConfig, nuxtConfig, nuxt) {
+       alias: [
+         { find: PACKAGE_NAME_RE, replacement: browserIndex },
+         // Endpoint handlers and the stories share the project's h3, else the addon's
+-        ...h3Path ? [{ find: /^h3$/, replacement: h3Path }] : []
++        ...h3Path ? [{ find: /^h3$/, replacement: h3Path }] : [],
++        // Nuxt's app code imports Nitro's h3 through `@nuxt/nitro-server/h3`, which may differ from the project's h3
++        ...nitroH3Path ? [{ find: /^@nuxt\/nitro-server\/h3$/, replacement: nitroH3Path }] : []
+       ]
+     },
+     server: {
+@@ -1000,6 +1003,10 @@ async function resolveH3Path(nuxt) {
+   const h3Package = await tryResolve("h3/package.json", urls) ?? await resolveThroughNitro(urls);
+   return h3Package ? normalize(dirname(h3Package)) : void 0;
+ }
++async function resolveNitroH3Path(nuxt) {
++  const h3Package = await resolveThroughNitro([nuxt.options.rootDir, ...nuxt.options.modulesDir ?? []]);
++  return h3Package ? normalize(dirname(h3Package)) : void 0;
++}
+ async function resolveThroughNitro(urls) {
+   const nuxtPackage = await tryResolve("nuxt/package.json", urls);
+   if (!nuxtPackage) {

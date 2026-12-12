@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vite-plus/test'
 import inbox from '#server/mail/inbox'
 import inboxBuilders from '~/storybook/inbox'
+import inboxSchemas from '#shared/schemas/inbox'
 import mailFakes from './mail-fakes'
+import schemaCheck from './schema-check'
 
 const MOST = 20
 const FIRST_PAGE = 4
@@ -28,7 +30,7 @@ describe('the inbox', () => {
   it('validates the body of a sync request', () => {
     expect(
       [{ start: true }, { start: 'yes' }, {}, { start: false, more: 1 }, undefined].map(body =>
-        inbox.validateSync(body),
+        schemaCheck.fieldOf(inboxSchemas.syncRequest, body),
       ),
     ).toStrictEqual([
       { value: { start: true } },

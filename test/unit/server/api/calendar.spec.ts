@@ -13,7 +13,7 @@ import sync from '#server/api/calendar/sync.post'
 import undo from '#server/api/calendar/decisions/[id].delete'
 import week from '#server/api/calendar/week.get'
 
-const { errorOf } = apiServer
+const { errorOf, issuesOf } = apiServer
 const { event } = calendarFakes
 const NOW = new Date('2026-11-17T12:00:00Z')
 const WEEK = '?from=2026-11-15T23:00:00Z&to=2026-11-22T23:00:00Z'
@@ -51,6 +51,7 @@ function idOf({ body }: { body: unknown }): string {
 describe('calendar api', () => {
   it('answers 401 when signed out, before reading anything', async () => {
     expect.hasAssertions()
+
     const calendarOf = vi.fn<(userId: string) => Promise<CalendarContext>>()
     const send = apiServer.serve(
       routes,
@@ -71,25 +72,24 @@ describe('calendar api', () => {
     )
 
     const signedOut = { status: 401, statusMessage: 'Not signed in' }
+
     expect(answers).toStrictEqual(Object.keys(routes).map(route => [route, signedOut]))
     expect(calendarOf).not.toHaveBeenCalled()
   })
 
   it('answers 400 for a body that is not JSON', async () => {
     expect.hasAssertions()
+
     const { send } = await setupApi()
 
     const answer = await send('/api/calendar/decisions', { method: 'POST', raw: 'sourceId=x' })
 
-    expect(errorOf(answer)).toStrictEqual({
-      status: 400,
-      statusMessage: 'Invalid request',
-      data: { field: 'request' },
-    })
+    expect(errorOf(answer)).toStrictEqual({ status: 400, statusMessage: 'Bad Request' })
   })
 
   it('answers 400 with what is wrong with the input', async () => {
     expect.hasAssertions()
+
     const { send } = await setupApi()
 
     const answers = await Promise.all([
@@ -104,23 +104,21 @@ describe('calendar api', () => {
       }),
     ])
 
-    expect(answers.map(answer => errorOf(answer))).toStrictEqual([
-      {
-        status: 400,
-        statusMessage: 'from and to must be ISO instants, from before to, at most 8 days apart',
-        data: { field: 'query' },
-      },
-      {
-        status: 400,
-        statusMessage: 'sourceId must be the id of one of your calendar sources',
-        data: { field: 'request' },
-      },
-      { status: 400, statusMessage: 'Unknown calendar kind', data: { field: 'request' } },
+    expect(answers.map(answer => issuesOf(answer))).toStrictEqual([
+      [
+        {
+          path: [],
+          message: 'from and to must be ISO instants, from before to, at most 8 days apart',
+        },
+      ],
+      [{ path: ['sourceId'], message: 'sourceId must be the id of one of your calendar sources' }],
+      [{ path: ['kind'], message: 'Unknown calendar kind' }],
     ])
   })
 
   it('answers 200 with the week, the sync report and the calendars', async () => {
     expect.hasAssertions()
+
     const { send } = await setupApi()
 
     const [weekAnswer, syncAnswer, calendarsAnswer] = await Promise.all([
@@ -142,6 +140,7 @@ describe('calendar api', () => {
 
   it('answers 201 for a decision, 409 for a second one, and 204 for its undo', async () => {
     expect.hasAssertions()
+
     const { send, sourceId } = await setupApi()
     const sent = {
       method: 'POST',
@@ -161,6 +160,7 @@ describe('calendar api', () => {
 
   it('answers 404 for what is not the user’s or does not exist', async () => {
     expect.hasAssertions()
+
     const { send, sourceId } = await setupApi()
     function post(path: string, body: unknown) {
       return send(path, { method: 'POST', body })
@@ -187,6 +187,7 @@ describe('calendar api', () => {
 
   it('answers 201 for a new source and 204 for its removal', async () => {
     expect.hasAssertions()
+
     const { send, fake } = await setupApi()
     fake.addCalendar('calendar-choir')
 
@@ -203,6 +204,7 @@ describe('calendar api', () => {
 
   it('answers 403 consent without calendar access, 401 reconnect, and 503 when Graph is down', async () => {
     expect.hasAssertions()
+
     const { send, fake, calendarOf } = await setupApi()
 
     calendarOf.mockRejectedValueOnce(new MailError('consent', 'No account has a calendar'))
@@ -221,6 +223,7 @@ describe('calendar api', () => {
 
   it('lets other failures through as server errors', async () => {
     expect.hasAssertions()
+
     const { send, calendarOf } = await setupApi()
 
     calendarOf.mockRejectedValueOnce(new Error('Bug'))

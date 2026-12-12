@@ -21,6 +21,7 @@ async function renderHeader(route = '/') {
 describe('app header', () => {
   it('shows who is signed in, and Sign out, in the account menu', async () => {
     expect.hasAssertions()
+
     const screen = await renderHeader()
     try {
       await page.getByRole('button', { name: 'Account: Mara Lindqvist' }).click()
@@ -37,6 +38,7 @@ describe('app header', () => {
     ['/calendar', 'Calendar', 'Inbox'],
   ])('links both pages and marks %s as the current one', async (route, current, other) => {
     expect.hasAssertions()
+
     const screen = await renderHeader(route)
     try {
       const pages = page.getByRole('navigation', { name: 'Pages' })
@@ -54,13 +56,16 @@ describe('app header', () => {
 
   it('takes focus back to the account button when the picker opened from the menu closes', async () => {
     expect.hasAssertions()
+
     const api = fakeCalendar.api()
     const screen = await renderHeader()
     try {
       const account = page.getByRole('button', { name: 'Account: Mara Lindqvist' })
       await account.click()
       await page.getByRole('menuitem', { name: 'Calendars…' }).click()
+
       await expect.element(page.getByRole('dialog', { name: 'Calendars' })).toBeVisible()
+
       await userEvent.keyboard('{Escape}')
 
       await expect.element(page.getByRole('dialog')).not.toBeInTheDocument()
@@ -73,6 +78,7 @@ describe('app header', () => {
 
   it('opens the calendars from the account menu, and says when a change did not work', async () => {
     expect.hasAssertions()
+
     vi.spyOn(console, 'error').mockReturnValue()
     const api = fakeCalendar.api()
     api.addSource.answer = fakeCalendar.unavailableResponse
@@ -86,6 +92,7 @@ describe('app header', () => {
         .element(picker.getByText(calendarBuilders.calendarsListing().account.address.email))
         .toBeVisible()
       await expect.element(picker.getByRole('checkbox', { name: 'Robotics Club' })).toBeChecked()
+
       await picker.getByRole('checkbox', { name: 'Choir' }).click()
 
       await expect
@@ -101,6 +108,7 @@ describe('app header', () => {
 
   it('stops suggesting from a calendar when it is unticked', async () => {
     expect.hasAssertions()
+
     const api = fakeCalendar.api()
     const screen = await renderHeader()
     try {
@@ -111,6 +119,7 @@ describe('app header', () => {
       await vi.waitFor(() =>
         expect(api.requests.sourcesRemoved).toStrictEqual([calendarBuilders.sources.robotics.id]),
       )
+
       await expect
         .element(picker.getByRole('checkbox', { name: 'Robotics Club' }))
         .not.toBeChecked()
@@ -123,6 +132,7 @@ describe('app header', () => {
 
   it('offers to try again when the calendars did not load', async () => {
     expect.hasAssertions()
+
     vi.spyOn(console, 'error').mockReturnValue()
     const api = fakeCalendar.api()
     api.calendars.answer = fakeCalendar.unavailableResponse
@@ -130,7 +140,9 @@ describe('app header', () => {
     try {
       useCalendarSources().openPicker(() => undefined)
       const picker = page.getByRole('dialog', { name: 'Calendars' })
+
       await expect.element(picker.getByText("Couldn't load your calendars.")).toBeVisible()
+
       api.calendars.answer = () => calendarBuilders.calendarsListing()
       await picker.getByRole('button', { name: 'Try again' }).click()
 

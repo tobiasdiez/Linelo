@@ -84,6 +84,7 @@ describe('sign-in', () => {
 
   it('takes the signed-in user and their mail accounts from the server', async () => {
     expect.hasAssertions()
+
     const session = { user: { name: 'Lena Hartmann', email: 'lena@northwind.co' } }
 
     await visit('/', { signedIn: false, session }, async () => {
@@ -95,6 +96,7 @@ describe('sign-in', () => {
 
   it('asks again on the next page when the server could not say who is signed in', async () => {
     expect.hasAssertions()
+
     const session = { user: { name: 'Lena Hartmann', email: 'lena@northwind.co' } }
 
     await visit(

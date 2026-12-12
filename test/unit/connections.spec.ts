@@ -45,6 +45,7 @@ async function setup(accountsOf: (userId: string) => Account[]) {
 describe('mail connections', () => {
   it('needs permission to send mail for a Microsoft account to be a mailbox', async () => {
     expect.hasAssertions()
+
     const { dependencies, userId } = await setup(id => [
       {
         userId: id,
@@ -62,7 +63,7 @@ describe('mail connections', () => {
       },
     ])
     // The real adapter, so this follows what Microsoft mailboxes need
-    const providers = { microsoft: createMicrosoftProvider({ fetch: vi.fn<typeof fetch>() }) }
+    const providers = { microsoft: createMicrosoftProvider() }
 
     const mailboxes = await loadMailboxes({ ...dependencies, providers }, userId)
 
@@ -73,6 +74,7 @@ describe('mail connections', () => {
 
   it("lists the user's accounts that were granted the provider's mail scopes", async () => {
     expect.hasAssertions()
+
     const { dependencies, userId } = await setup(id => [
       {
         userId: id,
@@ -106,6 +108,7 @@ describe('mail connections', () => {
 
   it('falls back to the user for an account without mailbox details', async () => {
     expect.hasAssertions()
+
     const { dependencies, userId } = await setup(id => [
       { userId: id, providerId: 'microsoft', accountId: 'mara', scope: 'Mail.ReadWrite Mail.Send' },
     ])
@@ -120,6 +123,7 @@ describe('mail connections', () => {
 
   it('gets the tokens of the account, refreshed when asked', async () => {
     expect.hasAssertions()
+
     const { dependencies, userId, tokens } = await setup(id => [
       { userId: id, providerId: 'microsoft', accountId: 'mara', scope: 'Mail.ReadWrite Mail.Send' },
     ])
@@ -140,6 +144,7 @@ describe('mail connections', () => {
 
   it('lists every account with a calendar adapter, whatever scopes were stored', async () => {
     expect.hasAssertions()
+
     const { dependencies, userId } = await setup(id => [
       // Consented to calendar access after its scopes were stored, which Better Auth does not rewrite
       { userId: id, providerId: 'microsoft', accountId: 'mara', scope: 'openid,Mail.ReadWrite' },

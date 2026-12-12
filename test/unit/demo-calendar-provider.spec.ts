@@ -85,6 +85,7 @@ describe('demo calendars', () => {
 
   it('shares one meeting between the main calendar and a source', async () => {
     expect.hasAssertions()
+
     const demo = provider()
 
     const [main, seminar] = await Promise.all([
@@ -98,6 +99,7 @@ describe('demo calendars', () => {
 
   it('describes a series and copies it from its next occurrence', async () => {
     expect.hasAssertions()
+
     const reader = provider().reader(connection('mara'), 'calendar-robotics')
 
     const [series] = await reader.getSeries(['robotics-club-meeting', 'unknown'])
@@ -119,6 +121,7 @@ describe('demo calendars', () => {
 
   it('reads single events with the content of a copy, and says which are gone', async () => {
     expect.hasAssertions()
+
     const reader = provider().reader(connection('mara'), 'calendar-robotics')
 
     const found = await reader.getEvents(['robotics-build-night', 'nothing-here'])
@@ -147,6 +150,7 @@ describe('demo calendars', () => {
 
   it('keeps copies per account, and makes one copy for a retried transaction', async () => {
     expect.hasAssertions()
+
     const demo = provider()
 
     const first = await demo.createEvent(connection('mara'), content, 'decision-1')
@@ -167,6 +171,7 @@ describe('demo calendars', () => {
 
   it('expands a series copy weekly, and deletes one occurrence of it', async () => {
     expect.hasAssertions()
+
     const demo = provider()
     const mara = connection('mara')
     const copy = await demo.createEvent(mara, weekly, 'decision-series')
@@ -190,6 +195,7 @@ describe('demo calendars', () => {
 
   it('updates a copy with a new version and deletes it', async () => {
     expect.hasAssertions()
+
     const demo = provider()
     const mara = connection('mara')
     const copy = await demo.createEvent(mara, content, 'decision-2')
@@ -210,6 +216,7 @@ describe('demo calendars', () => {
 
   it('forgets every copy on reset', async () => {
     expect.hasAssertions()
+
     const demo = provider()
     const copy = await demo.createEvent(connection('mara'), content, 'decision-3')
 

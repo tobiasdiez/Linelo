@@ -1,4 +1,4 @@
-import type { ApiServices, ApiUser } from './define-api-handler'
+import type { ApiServices, ApiUser } from './api-services'
 import auth from './auth'
 import calendar from './calendar'
 import mail from './mail'
