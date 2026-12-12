@@ -1,12 +1,17 @@
+import { defineEventHandler, getRouterParam, sendNoContent } from 'h3'
 import decisions from '../../../calendar/decisions'
-import defineApiHandler from '../../../utils/define-api-handler'
-import isUuid from '#shared/utils/is-uuid'
+import requireUser from '../../../utils/require-user'
+import toApiError from '../../../utils/to-api-error'
+import useServices from '../../../utils/api-services'
 
 /** Undoes a decision: the copy is deleted, and the event is suggested again. */
-export default defineApiHandler({
-  run: async ({ user, params: { id }, services }) =>
-    // The id names a row: anything but a UUID names none
-    isUuid(id)
-      ? decisions.undo(await services.calendarOf(user.id), user.id, id)
-      : { refusal: 'not-found', message: 'No such decision' },
+export default defineEventHandler(async (event): Promise<undefined> => {
+  const user = await requireUser(event)
+  try {
+    const context = await useServices(event).calendarOf(user.id)
+    await decisions.undo(context, user.id, getRouterParam(event, 'id'))
+    sendNoContent(event)
+  } catch (error) {
+    throw toApiError(error)
+  }
 })

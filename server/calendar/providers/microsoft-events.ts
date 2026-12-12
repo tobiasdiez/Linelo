@@ -1,13 +1,12 @@
-import type {
-  DateTimeTimeZone,
-  Event as GraphEvent,
-  NullableOption,
-} from '@microsoft/microsoft-graph-types'
 import type { DetailedEvent, EventContent, Series } from '../types'
+import type { SdkDateTimeTimeZone, SdkEvent, SdkPatternedRecurrence } from '../../microsoft/types'
 import type { CalendarEvent } from '#shared/api/calendar'
+import type { PatternedRecurrence as WirePatternedRecurrence } from '@microsoft/microsoft-graph-types'
 import calendarTime from '#shared/utils/calendar-time'
+import graphClient from '../../microsoft/graph-client'
 import isRecord from '#shared/utils/is-record'
 import recurrenceSummary from '../recurrence-summary'
+import { serializePatternedRecurrence } from '@microsoft/msgraph-sdk/models/index.js'
 
 /*
  * Parses Graph's events into the calendar types. Listings are asked for in UTC (no time zone
@@ -20,16 +19,20 @@ const DATE_IN_OCCURRENCE_ID = /\.(?<date>\d{4}-\d{2}-\d{2})$/
 const NO_TITLE = 'No title'
 const { DATE_LENGTH, HALF_DAY, isoInstant, utcTime } = calendarTime
 
-/** Graph's own shape for an event; every property is optional, as Graph only sends what `$select` asked for. */
-function isGraphEvent(value: unknown): value is GraphEvent {
-  return isRecord(value)
+/**
+ * A recurrence as Graph's JSON (dates as `2026-11-26`, not the SDK's `DateOnly`): copied
+ * verbatim into the database and back into a copy's series.
+ */
+function wireRecurrence(recurrence: SdkPatternedRecurrence): WirePatternedRecurrence {
+  const json = graphClient.toJson(recurrence, serializePatternedRecurrence)
+  return isRecord(json) ? json : {}
 }
 
 /**
  * The instant of a UTC wall time such as `2026-11-19T17:00:00.0000000`, or `undefined`,
  * also for a wall time in another zone (Graph answers a created event in the zone it was given).
  */
-function utcInstant(value: NullableOption<DateTimeTimeZone> | undefined): Date | undefined {
+function utcInstant(value: SdkDateTimeTimeZone | null | undefined): Date | undefined {
   const wallTime = value?.dateTime
   if (!wallTime || (value.timeZone && value.timeZone !== 'UTC')) {
     return undefined
@@ -44,7 +47,7 @@ function utcInstant(value: NullableOption<DateTimeTimeZone> | undefined): Date |
  * to UTC when asked for UTC; 12 hours later is the right date for zones between UTC-11
  * and UTC+12 (a documented limitation). A boundary in another zone is that zone's date.
  */
-function allDayDate(value: NullableOption<DateTimeTimeZone> | undefined): string | undefined {
+function allDayDate(value: SdkDateTimeTimeZone | null | undefined): string | undefined {
   const zone = value?.timeZone ?? 'UTC'
   if (zone !== 'UTC') {
     return value?.dateTime?.slice(0, DATE_LENGTH)
@@ -54,13 +57,13 @@ function allDayDate(value: NullableOption<DateTimeTimeZone> | undefined): string
 }
 
 /** A zone a copy can be created in: a named zone, not a legacy custom one. */
-function plainZone(zone: NullableOption<string> | undefined): string | undefined {
+function plainZone(zone: string | null | undefined): string | undefined {
   return zone && !CUSTOM_ZONES.test(zone) ? zone : undefined
 }
 
 /** Parses one event of a listing, or `undefined` when it lacks what the calendar needs. */
-function parseEvent(value: unknown): CalendarEvent | undefined {
-  if (!isGraphEvent(value) || !value.id) {
+function parseEvent(value: SdkEvent): CalendarEvent | undefined {
+  if (!value.id) {
     return undefined
   }
   const allDay = value.isAllDay === true
@@ -92,11 +95,6 @@ function parseEvent(value: unknown): CalendarEvent | undefined {
   }
 }
 
-/** The events of a collection response (`{ value: [...] }`) or of a list of entries. */
-function parseEvents(entries: readonly unknown[]): CalendarEvent[] {
-  return entries.map(entry => parseEvent(entry)).filter(entry => entry !== undefined)
-}
-
 /** Midnight of a date in the event's zone, for all-day copies. */
 function allDayTime(
   date: string,
@@ -105,7 +103,7 @@ function allDayTime(
   return { dateTime: `${date}T00:00:00`, timeZone: plainZone(zone) ?? 'UTC' }
 }
 
-function body(value: GraphEvent): EventContent['body'] {
+function body(value: SdkEvent): EventContent['body'] {
   return {
     contentType: value.body?.contentType === 'text' ? 'text' : 'html',
     content: value.body?.content ?? '',
@@ -113,9 +111,9 @@ function body(value: GraphEvent): EventContent['body'] {
 }
 
 /** A single event with the content of its copy: single events are copied from their UTC instants. */
-function parseDetailed(value: unknown): DetailedEvent | undefined {
+function parseDetailed(value: SdkEvent): DetailedEvent | undefined {
   const event = parseEvent(value)
-  if (!event || !isGraphEvent(value)) {
+  if (!event) {
     return undefined
   }
   const content: EventContent = {
@@ -130,7 +128,7 @@ function parseDetailed(value: unknown): DetailedEvent | undefined {
 }
 
 /** The dates of `cancelledOccurrences` entries (`OID.<master id>.2026-11-26`). */
-function cancelledDates(entries: readonly string[] | undefined): string[] {
+function cancelledDates(entries: readonly string[] | null | undefined): string[] {
   return (entries ?? []).flatMap(entry => {
     const date = DATE_IN_OCCURRENCE_ID.exec(entry)?.groups?.date
     return date ? [date] : []
@@ -141,32 +139,33 @@ function cancelledDates(entries: readonly string[] | undefined): string[] {
  * The zone a series repeats in: the recurrence's own, else the event's. A legacy custom
  * zone falls back to UTC (`undefined`), so its copy may drift an hour across DST.
  */
-function recurrenceZone(value: GraphEvent): string | undefined {
+function recurrenceZone(value: SdkEvent): string | undefined {
   return plainZone(value.recurrence?.range?.recurrenceTimeZone ?? value.originalStartTimeZone)
 }
 
 /** A series master, read in UTC. */
-function parseSeries(value: unknown): Series | undefined {
-  if (!isGraphEvent(value) || !value.id || !value.recurrence) {
+function parseSeries(value: SdkEvent): Series | undefined {
+  if (!value.id || !value.recurrence) {
     return undefined
   }
   const zone = recurrenceZone(value)
+  const recurrence = wireRecurrence(value.recurrence)
   return {
     id: value.id,
     // Graph and the database have no `undefined`
     // eslint-disable-next-line unicorn/no-null
     version: value.changeKey ?? null,
     cancelled: value.isCancelled === true,
-    recurrence: value.recurrence,
+    recurrence,
     ...(zone ? { recurrenceTimeZone: zone } : {}),
-    summary: recurrenceSummary(value.recurrence),
+    summary: recurrenceSummary(recurrence),
     cancelledDates: cancelledDates(value.cancelledOccurrences),
   }
 }
 
 /** A local wall time as Graph sent it in the series' zone, or `undefined`. */
 function zonedTime(
-  value: NullableOption<DateTimeTimeZone> | undefined,
+  value: SdkDateTimeTimeZone | null | undefined,
 ): { dateTime: string; timeZone: string } | undefined {
   return value?.dateTime && value.timeZone
     ? { dateTime: value.dateTime, timeZone: value.timeZone }
@@ -174,9 +173,9 @@ function zonedTime(
 }
 
 /** The earliest occurrence of an `instances` page, with its times in the series' zone. */
-function firstOccurrence(entries: readonly unknown[]): GraphEvent | undefined {
+function firstOccurrence(entries: readonly SdkEvent[]): SdkEvent | undefined {
   return entries
-    .filter((entry): entry is GraphEvent => isGraphEvent(entry) && Boolean(entry.start?.dateTime))
+    .filter(entry => Boolean(entry.start?.dateTime))
     .toSorted((first, second) =>
       (first.start?.dateTime ?? '').localeCompare(second.start?.dateTime ?? ''),
     )
@@ -190,11 +189,11 @@ function firstOccurrence(entries: readonly unknown[]): GraphEvent | undefined {
  * Without a next occurrence the master's own times (`zonedMaster`) and pattern are kept.
  */
 function seriesContent(
-  master: unknown,
-  zonedMaster: unknown,
-  next: GraphEvent | undefined,
+  master: SdkEvent,
+  zonedMaster: SdkEvent,
+  next: SdkEvent | undefined,
 ): EventContent | undefined {
-  if (!isGraphEvent(master) || !master.recurrence || !isGraphEvent(zonedMaster)) {
+  if (!master.recurrence) {
     return undefined
   }
   const timing = next ?? zonedMaster
@@ -204,9 +203,8 @@ function seriesContent(
     return undefined
   }
   const startDate = start.dateTime.slice(0, DATE_LENGTH)
-  const recurrence = next
-    ? { ...master.recurrence, range: { ...master.recurrence.range, startDate } }
-    : master.recurrence
+  const own = wireRecurrence(master.recurrence)
+  const recurrence = next ? { ...own, range: { ...own.range, startDate } } : own
   const location = master.location?.displayName?.trim()
   return {
     subject: master.subject?.trim() || NO_TITLE,
@@ -220,9 +218,7 @@ function seriesContent(
 }
 
 const microsoftEvents = {
-  isGraphEvent,
   parseEvent,
-  parseEvents,
   parseDetailed,
   parseSeries,
   seriesContent,

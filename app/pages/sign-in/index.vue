@@ -1,7 +1,5 @@
 <script setup lang="ts">
-import SignInPanel from '~/components/SignInPanel.vue'
-import authClient from '~/utils/auth-client'
-import signInNotice from '~/utils/sign-in-notice'
+import type { SignInPanel } from '#components'
 
 useHead({ title: 'Sign in · Linelo' })
 

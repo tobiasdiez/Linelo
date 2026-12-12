@@ -37,6 +37,7 @@ async function unreadThreads(provider: MailProvider, mailbox: Connection, limit:
 describe('demo mailbox', () => {
   it('lists the example messages as unread mail, newest first', async () => {
     expect.hasAssertions()
+
     const provider = createDemoProvider({ now: () => NOW })
 
     const listed = await provider.listUnreadIds(connection('demo-account'), { limit: 10 })
@@ -52,6 +53,7 @@ describe('demo mailbox', () => {
 
   it('continues a judge page by time, and stops every listing at its limit', async () => {
     expect.hasAssertions()
+
     const provider = createDemoProvider({ now: () => NOW })
 
     const listed = await provider.listUnread(connection('demo-account'), {
@@ -66,6 +68,7 @@ describe('demo mailbox', () => {
 
   it('lists envelopes with their texts and the marks Outlook would set', async () => {
     expect.hasAssertions()
+
     const provider = createDemoProvider({ now: () => NOW })
 
     const envelopes = await provider.listUnread(connection('demo-account'), { limit: 10 })
@@ -90,6 +93,7 @@ describe('demo mailbox', () => {
 
   it("lists whom the owner's own messages went to, newest first", async () => {
     expect.hasAssertions()
+
     const provider = createDemoProvider({ now: () => NOW })
 
     const sent = await provider.listSent(connection('demo-account'), { limit: 2 })
@@ -106,6 +110,7 @@ describe('demo mailbox', () => {
 
   it('loads threads in the order asked for, and reports those with nothing unread as finished', async () => {
     expect.hasAssertions()
+
     const provider = createDemoProvider({ now: () => NOW })
     const mara = connection('mara')
     await provider.setRead(mara, ['staging-1'], true)
@@ -118,6 +123,7 @@ describe('demo mailbox', () => {
 
   it('keeps read state per account, so handled threads leave and undone ones return', async () => {
     expect.hasAssertions()
+
     const provider = createDemoProvider({ now: () => NOW })
     const mara = connection('mara')
 
@@ -134,6 +140,7 @@ describe('demo mailbox', () => {
 
   it("adds the owner's reply to the thread, which then shows it once it is unread again", async () => {
     expect.hasAssertions()
+
     const provider = createDemoProvider({ now: () => NOW })
     const mara = connection('mara')
     const lena = { name: 'Lena Hartmann', email: 'lena.hartmann@northwind.co' }
@@ -165,6 +172,7 @@ describe('demo mailbox', () => {
 
   it('adds a forward with its note and who it went to, and refuses an unknown message', async () => {
     expect.hasAssertions()
+
     const provider = createDemoProvider({ now: () => NOW })
     const mara = connection('mara')
     const jonas = { name: 'Jonas Weber', email: 'jonas.weber@northwind.co' }
@@ -179,7 +187,9 @@ describe('demo mailbox', () => {
       ['Forwarded to Jonas Weber.', [jonas]],
       ['Have a look.\n\nForwarded to Jonas Weber.', [jonas]],
     ])
+
     const ids = staging?.messages.map(message => message.id) ?? []
+
     expect(new Set(ids).size).toBe(ids.length)
     await expect(
       provider.forward(mara, { messageId: 'gone', to: [jonas], note: '' }),

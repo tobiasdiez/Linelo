@@ -107,16 +107,6 @@ export interface CalendarProvider {
 /** A connected account with a calendar adapter. */
 export type CalendarAccount = ConnectedAccount<CalendarProvider>
 
-/**
- * What a calendar module answers a route: a result with its body, or a refusal with a
- * sentence saying what was wrong. `server/utils/define-api-handler.ts` turns them into HTTP
- * statuses (`ok` 200, `created` 201, `done` 204; `invalid` 400, `not-found` 404, `conflict`
- * 409). Failed provider calls are thrown.
- */
-export type Outcome<Body = undefined> =
-  | { result: 'ok' | 'created' | 'done'; body: Body }
-  | { refusal: 'invalid' | 'not-found' | 'conflict'; message: string }
-
 /** What the calendar modules work with for a request: the user's database and accounts, and now. */
 export interface CalendarContext {
   db: ReturnType<typeof createDatabase>['db']

@@ -1,15 +1,7 @@
 <script setup lang="ts">
-import CalendarConnect from '~/components/calendar/CalendarConnect.vue'
-import CalendarScreen from '~/components/calendar/CalendarScreen.vue'
-import CalendarStatus from '~/components/calendar/CalendarStatus.vue'
+import type { CalendarScreen } from '#components'
 import type { ConnectNotice } from '~/types/session'
 import type { DecisionVerb } from '#shared/api/calendar'
-import calendarClock from '~/utils/calendar-clock'
-import calendarTime from '#shared/utils/calendar-time'
-import keepOnOutsideEscape from '~/utils/keep-on-outside-escape'
-import microsoftSignIn from '~/utils/microsoft-sign-in'
-import signInNotice from '~/utils/sign-in-notice'
-import week from '~/utils/week'
 
 type ToastOptions = Parameters<ReturnType<typeof useToast>['add']>[0]
 

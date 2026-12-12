@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test'
 import formatRecipients from '~/utils/format-recipients'
-import inboxBuilders from '~/data/inbox-builders'
+import inboxBuilders from '~/storybook/inbox'
 
 const { participant } = inboxBuilders
 const lena = participant('Lena Hartmann')

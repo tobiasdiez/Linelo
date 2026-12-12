@@ -10,13 +10,7 @@ import type {
 } from '#shared/api/calendar'
 import type { ComputedRef } from 'vue'
 import type { LoadStatus } from '~/types/calendar-view'
-import calendarClock from '~/utils/calendar-clock'
-import calendarTime from '#shared/utils/calendar-time'
-import httpStatus from '#shared/utils/http-status'
-import isConsentError from '~/utils/is-consent-error'
-import isRecord from '#shared/utils/is-record'
 import stateKeys from '~/data/state-keys'
-import week from '~/utils/week'
 
 /** A decision made in this session, for Undo and to keep its suggestion out of later week answers. */
 interface Resolution {
@@ -133,7 +127,7 @@ function useCalendar(): CalendarApi {
       status.value = 'loading'
     }
     try {
-      const response = await $fetch<WeekResponse>('/api/calendar/week', {
+      const response = await $fetch('/api/calendar/week', {
         query: week.instants(target, calendarClock.timeZone()),
       })
       if (request !== requests.latest) {
@@ -155,7 +149,7 @@ function useCalendar(): CalendarApi {
 
   async function sync(): Promise<CalendarSyncResponse | undefined> {
     try {
-      return await $fetch<CalendarSyncResponse>('/api/calendar/sync', { method: 'POST' })
+      return await $fetch('/api/calendar/sync', { method: 'POST' })
     } catch (error) {
       if (!(await handled(error))) {
         console.error('Syncing the calendar failed', error)
@@ -204,7 +198,7 @@ function useCalendar(): CalendarApi {
         eventId: suggestion.eventId,
         decision,
       }
-      const response = await $fetch<DecisionResponse>('/api/calendar/decisions', {
+      const response = await $fetch('/api/calendar/decisions', {
         method: 'POST',
         body,
       })

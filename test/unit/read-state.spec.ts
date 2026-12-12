@@ -1,13 +1,17 @@
 import { describe, expect, it } from 'vite-plus/test'
 import type { ReadStateRequest } from '#shared/api/inbox'
+import inboxSchemas from '#shared/schemas/inbox'
 import mailFakes from './mail-fakes'
 import readState from '#server/mail/read-state'
+import schemaCheck from './schema-check'
 
 const valid: ReadStateRequest = { accountId: 'a', messageIds: ['m1', 'm2'], read: true }
 
 describe('read state', () => {
   it('accepts a well-formed request', () => {
-    expect(readState.validate(valid)).toStrictEqual({ value: valid })
+    expect(schemaCheck.fieldOf(inboxSchemas.readStateRequest, valid)).toStrictEqual({
+      value: valid,
+    })
   })
 
   it.each([
@@ -22,11 +26,12 @@ describe('read state', () => {
     ['unread', { ...valid, unread: false }],
     ['request', undefined],
   ])('refuses a request with a bad %s', (field, body) => {
-    expect(readState.validate(body)).toStrictEqual({ field })
+    expect(schemaCheck.fieldOf(inboxSchemas.readStateRequest, body)).toStrictEqual({ field })
   })
 
   it('marks the messages in the mailbox they belong to', async () => {
     expect.hasAssertions()
+
     const personal = mailFakes.mailbox('personal')
     const office = mailFakes.mailbox('office')
 
@@ -46,6 +51,7 @@ describe('read state', () => {
 
   it("refuses an account that is not one of the user's mailboxes", async () => {
     expect.hasAssertions()
+
     const personal = mailFakes.mailbox('personal')
 
     await expect(
