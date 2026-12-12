@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { InboxSuggestionList } from '#components'
-import inboxBuilders from '~/data/inbox-builders'
+import inboxBuilders from '~/storybook/inbox'
 
 const vendorReview = inboxBuilders.storyItem('thread-vendor-review')
 const newsletter = inboxBuilders.storyItem('thread-newsletter')

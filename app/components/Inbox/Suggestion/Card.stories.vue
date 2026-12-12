@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { InboxSuggestionCard } from '#components'
-import inboxBuilders from '~/data/inbox-builders'
+import inboxBuilders from '~/storybook/inbox'
 
 const { storySuggestion } = inboxBuilders
 const reply = storySuggestion('thread-vendor-review', 'vendor-review-confirm', 'reply')

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { CalendarPicker } from '#components'
-import calendarBuilders from '~/data/calendar-builders'
+import calendarBuilders from '~/storybook/calendar'
 
 const listing = calendarBuilders.calendarsListing()
 const onlyMain = calendarBuilders.calendarsListing({

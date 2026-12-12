@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { InboxDecisionRail } from '#components'
-import inboxBuilders from '~/data/inbox-builders'
+import inboxBuilders from '~/storybook/inbox'
 
 const vendorReview = inboxBuilders.storyItem('thread-vendor-review')
 const offsite = inboxBuilders.storyItem('thread-offsite-venue')

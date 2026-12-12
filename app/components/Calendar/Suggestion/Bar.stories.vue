@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { CalendarSuggestionBar } from '#components'
-import calendarBuilders from '~/data/calendar-builders'
+import calendarBuilders from '~/storybook/calendar'
 
 const { stories, timeZone } = calendarBuilders
 </script>

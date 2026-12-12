@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vite-plus/test'
 import fakeInbox from './fake-inbox-api'
-import inboxBuilders from '~/data/inbox-builders'
+import inboxBuilders from '~/storybook/inbox'
 import { page } from 'vite-plus/test/browser'
 import renderApp from './render-app'
 import stateKeys from '~/data/state-keys'

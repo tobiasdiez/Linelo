@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { CalendarWeekList } from '#components'
-import calendarBuilders from '~/data/calendar-builders'
+import calendarBuilders from '~/storybook/calendar'
 
 const { monday, today, timeZone, storyWeek, stories, suggestion, sources } = calendarBuilders
 const answer = storyWeek()

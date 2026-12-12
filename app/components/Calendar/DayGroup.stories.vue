@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { FreeRun, WeekDay } from '~/types/calendar-view'
 import { CalendarDayGroup } from '#components'
-import calendarBuilders from '~/data/calendar-builders'
+import calendarBuilders from '~/storybook/calendar'
 
 const { stories, timeZone } = calendarBuilders
 
