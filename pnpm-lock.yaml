@@ -214,23 +214,23 @@ importers:
         specifier: 0.6.4
         version: 0.6.4
       '@microsoft/kiota-abstractions':
-        specifier: 1.0.0-preview.116
-        version: 1.0.0-preview.116
+        specifier: 1.0.0-preview.117
+        version: 1.0.0-preview.117
       '@microsoft/kiota-http-fetchlibrary':
-        specifier: 1.0.0-preview.116
-        version: 1.0.0-preview.116
+        specifier: 1.0.0-preview.117
+        version: 1.0.0-preview.117
       '@microsoft/kiota-serialization-json':
-        specifier: 1.0.0-preview.116
-        version: 1.0.0-preview.116
+        specifier: 1.0.0-preview.117
+        version: 1.0.0-preview.117
       '@microsoft/msgraph-sdk':
-        specifier: 1.0.0-preview.95
-        version: 1.0.0-preview.95(supports-color@10.2.2)
+        specifier: 1.0.0-preview.97
+        version: 1.0.0-preview.97(supports-color@10.2.2)
       '@microsoft/msgraph-sdk-core':
         specifier: 1.0.0-preview.17
         version: 1.0.0-preview.17(patch_hash=757dc66cc11413ff3eb1efe1833a676683427ea7e298c1b3b17c62a707b9316d)(supports-color@10.2.2)
       '@microsoft/msgraph-sdk-users':
-        specifier: 1.0.0-preview.95
-        version: 1.0.0-preview.95(supports-color@10.2.2)
+        specifier: 1.0.0-preview.97
+        version: 1.0.0-preview.97(supports-color@10.2.2)
       '@neon/config':
         specifier: 1.20.2
         version: 1.20.2
@@ -1222,8 +1222,8 @@ packages:
     engines: {node: '>=18'}
     hasBin: true
 
-  '@microsoft/kiota-abstractions@1.0.0-preview.116':
-    resolution: {integrity: sha512-ySWp8eQrxzXOdJhip7vlvIED5BH+2IWbIen0GiizcArrT0E1yYc5pXK8MpsrVGg9EqyZsClWRIc5/LvE1ZWP9g==}
+  '@microsoft/kiota-abstractions@1.0.0-preview.117':
+    resolution: {integrity: sha512-mvJezkrdVLaYMQqd0vXj/mJBvkxP5aNRty7FdrGiEJqQyHtB90C+Q+AOhwwKXV27/IHW8Ytu8wWOtWYKvtkWgQ==}
 
   '@microsoft/kiota-authentication-azure@1.0.0-preview.116':
     resolution: {integrity: sha512-mM3dAs5Lu4EM8sAlwM2iJ/4vyjgjr6dx6UlV1xt5gCtQtUh8JIq09aY035iryHXgQvpRizsjvlhnNGogGY6+3w==}
@@ -1231,14 +1231,14 @@ packages:
   '@microsoft/kiota-bundle@1.0.0-preview.116':
     resolution: {integrity: sha512-FYvBH5FxVO5ihTQeI8o0zc4Z4H+U6FXd4i8uhXCRh1sTnL7aNZQh8H7CoywgKgHLrK7Bnx5af8l3R168GW3pbA==}
 
-  '@microsoft/kiota-http-fetchlibrary@1.0.0-preview.116':
-    resolution: {integrity: sha512-ATqI2yst8huqK/ks5dTSaIDOQqK/wODESd51M2Pu3NVmgXVf/jr8mqg3t+4ufNwO6tHZo6rPcZde2ot0+mgHDA==}
+  '@microsoft/kiota-http-fetchlibrary@1.0.0-preview.117':
+    resolution: {integrity: sha512-pMr7XQhnW2ebqO5Is0SYDzszBpsPZ7DJ/9rRN7bX/OiYqftvzrxA4J/KQedxPAMjmNhmoqtyYobXE4YFeZJzBQ==}
 
   '@microsoft/kiota-serialization-form@1.0.0-preview.116':
     resolution: {integrity: sha512-jOwyo5D6F3x9XbV6leyG7cKzDkpKaJqkKvt43uREFXLZydCQc40HqpaOMmQKhw9krDmLrLSLwCwfqrKUrDbPAg==}
 
-  '@microsoft/kiota-serialization-json@1.0.0-preview.116':
-    resolution: {integrity: sha512-XK5KZOh4IyiCiO17yb9QuQAT1JQlCxRafwhHYu3bduDLnL15uSckwtfGsVb6ycqkIN52K6hp6OMw8KcdIy4lRA==}
+  '@microsoft/kiota-serialization-json@1.0.0-preview.117':
+    resolution: {integrity: sha512-xIg2BT6nXuipf2z+GSrZcrJniYL7Gwgnh44z5xAeTOFPjTca32hciUtT2AZvy10efBm5QyYVwkONNh7wk1YeWQ==}
 
   '@microsoft/kiota-serialization-multipart@1.0.0-preview.116':
     resolution: {integrity: sha512-9pAZV3mthy9hMx5Lq2D8U1uEr1Wgy73vSG33HYKPsqETrr3kdALK0h0ULkP+SR2JemJIrVdmcbEM5EEsVUSPag==}
@@ -1252,12 +1252,12 @@ packages:
   '@microsoft/msgraph-sdk-core@1.0.0-preview.17':
     resolution: {integrity: sha512-zg4adBwEIwJBjM3IHi8xmz6Hyumz/IyEdCiX4JLWd+v4Jo9qIexZ0+IPEhi8xbgMwdrJ0h82D1CKGRe1vcsCBw==}
 
-  '@microsoft/msgraph-sdk-users@1.0.0-preview.95':
-    resolution: {integrity: sha512-kE05f2YO54A3GbhqrJ+x5R73cjtjII0C7nOyvnqv+w2KG+5LcYEPzEjt7Gr+yIQB9e6kW6cReSxRQpeXbBWCNQ==}
+  '@microsoft/msgraph-sdk-users@1.0.0-preview.97':
+    resolution: {integrity: sha512-1HN7gmba0nUP+ZGCSkFN2ggLJkiXSAZ4g1IxmJINPjAyR0p5ghQKg+aHNZ6VqZvnN1HZdsQVNHtW0RO2sUVhkw==}
     engines: {node: 22.x || 24.x || 26.x}
 
-  '@microsoft/msgraph-sdk@1.0.0-preview.95':
-    resolution: {integrity: sha512-VNglX1BdvCxUSSalbOx1P4/LVZUW85LS5MhI/AJr3DuDKFhuk94vbpTXZQLLow3QR68yjet99+K3SnKn2lUJqw==}
+  '@microsoft/msgraph-sdk@1.0.0-preview.97':
+    resolution: {integrity: sha512-Orku4A+axUcyRFUAuJdLQxeB7QwvEXOc2rOvS6vpQwaCSUf06fZbN0EaMy/8ksbub24NViJCZLnlp+yyg9wnmg==}
     engines: {node: 22.x || 24.x || 26.x}
 
   '@napi-rs/keyring-darwin-arm64@1.3.0':
@@ -7417,7 +7417,7 @@ snapshots:
       - encoding
       - supports-color
 
-  '@microsoft/kiota-abstractions@1.0.0-preview.116':
+  '@microsoft/kiota-abstractions@1.0.0-preview.117':
     dependencies:
       '@opentelemetry/api': 1.10.0
       '@std-uritemplate/std-uritemplate': 2.0.13
@@ -7427,7 +7427,7 @@ snapshots:
   '@microsoft/kiota-authentication-azure@1.0.0-preview.116(supports-color@10.2.2)':
     dependencies:
       '@azure/core-auth': 1.11.0(supports-color@10.2.2)
-      '@microsoft/kiota-abstractions': 1.0.0-preview.116
+      '@microsoft/kiota-abstractions': 1.0.0-preview.117
       '@opentelemetry/api': 1.10.0
       tslib: 2.9.1
     transitivePeerDependencies:
@@ -7435,37 +7435,37 @@ snapshots:
 
   '@microsoft/kiota-bundle@1.0.0-preview.116':
     dependencies:
-      '@microsoft/kiota-abstractions': 1.0.0-preview.116
-      '@microsoft/kiota-http-fetchlibrary': 1.0.0-preview.116
+      '@microsoft/kiota-abstractions': 1.0.0-preview.117
+      '@microsoft/kiota-http-fetchlibrary': 1.0.0-preview.117
       '@microsoft/kiota-serialization-form': 1.0.0-preview.116
-      '@microsoft/kiota-serialization-json': 1.0.0-preview.116
+      '@microsoft/kiota-serialization-json': 1.0.0-preview.117
       '@microsoft/kiota-serialization-multipart': 1.0.0-preview.116
       '@microsoft/kiota-serialization-text': 1.0.0-preview.116
 
-  '@microsoft/kiota-http-fetchlibrary@1.0.0-preview.116':
+  '@microsoft/kiota-http-fetchlibrary@1.0.0-preview.117':
     dependencies:
-      '@microsoft/kiota-abstractions': 1.0.0-preview.116
+      '@microsoft/kiota-abstractions': 1.0.0-preview.117
       '@opentelemetry/api': 1.10.0
       tslib: 2.9.1
 
   '@microsoft/kiota-serialization-form@1.0.0-preview.116':
     dependencies:
-      '@microsoft/kiota-abstractions': 1.0.0-preview.116
+      '@microsoft/kiota-abstractions': 1.0.0-preview.117
       tslib: 2.9.1
 
-  '@microsoft/kiota-serialization-json@1.0.0-preview.116':
+  '@microsoft/kiota-serialization-json@1.0.0-preview.117':
     dependencies:
-      '@microsoft/kiota-abstractions': 1.0.0-preview.116
+      '@microsoft/kiota-abstractions': 1.0.0-preview.117
       tslib: 2.9.1
 
   '@microsoft/kiota-serialization-multipart@1.0.0-preview.116':
     dependencies:
-      '@microsoft/kiota-abstractions': 1.0.0-preview.116
+      '@microsoft/kiota-abstractions': 1.0.0-preview.117
       tslib: 2.9.1
 
   '@microsoft/kiota-serialization-text@1.0.0-preview.116':
     dependencies:
-      '@microsoft/kiota-abstractions': 1.0.0-preview.116
+      '@microsoft/kiota-abstractions': 1.0.0-preview.117
       tslib: 2.9.1
 
   '@microsoft/microsoft-graph-types@2.43.1': {}
@@ -7479,14 +7479,14 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@microsoft/msgraph-sdk-users@1.0.0-preview.95(supports-color@10.2.2)':
+  '@microsoft/msgraph-sdk-users@1.0.0-preview.97(supports-color@10.2.2)':
     dependencies:
-      '@microsoft/msgraph-sdk': 1.0.0-preview.95(supports-color@10.2.2)
+      '@microsoft/msgraph-sdk': 1.0.0-preview.97(supports-color@10.2.2)
       tslib: 2.9.1
     transitivePeerDependencies:
       - supports-color
 
-  '@microsoft/msgraph-sdk@1.0.0-preview.95(supports-color@10.2.2)':
+  '@microsoft/msgraph-sdk@1.0.0-preview.97(supports-color@10.2.2)':
     dependencies:
       '@microsoft/msgraph-sdk-core': 1.0.0-preview.17(patch_hash=757dc66cc11413ff3eb1efe1833a676683427ea7e298c1b3b17c62a707b9316d)(supports-color@10.2.2)
       tslib: 2.9.1
