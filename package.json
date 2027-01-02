@@ -52,7 +52,7 @@
     "@nuxt/eslint-plugin": "1.17.0",
     "@nuxt/test-utils": "4.4.0",
     "@nuxtjs/storybook": "11.0.0",
-    "@playwright/test": "1.65.2",
+    "@playwright/test": "1.66.1",
     "@types/node": "26.6.12",
     "@types/pg": "8.23.1",
     "@vitest/browser-playwright": "catalog:",
